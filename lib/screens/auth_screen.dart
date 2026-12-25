@@ -393,10 +393,8 @@ class _AuthScreenState extends State<AuthScreen> {
                         onTap: _isLoading ? null : _handleGoogleSignIn,
                         borderRadius: BorderRadius.circular(12),
                         child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            vertical: 13,
-                            horizontal: 16,
-                          ),
+                          height: 48,
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
                           decoration: BoxDecoration(
                             color: const Color(0xFFFFFFFF),
                             borderRadius: BorderRadius.circular(12),
@@ -412,7 +410,51 @@ class _AuthScreenState extends State<AuthScreen> {
                                   'Continue with Google',
                                   style: GoogleFonts.plusJakartaSans(
                                     fontSize: 14,
-                                    fontWeight: FontWeight.w600,
+                                    fontWeight: FontWeight.w700,
+                                    color: const Color(0xFF111111),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+
+                      // Use Mobile OTP Button (Matches Google Button Size & Style)
+                      InkWell(
+                        onTap: _isLoading
+                            ? null
+                            : () => Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => PhoneAuth(signup: !_isLogin),
+                                ),
+                              ),
+                        borderRadius: BorderRadius.circular(12),
+                        child: Container(
+                          height: 48,
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFFFFFF),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: const Color(0xFFDEDEDE)),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              const Icon(
+                                Icons.sms_outlined,
+                                size: 20,
+                                color: Color(0xFF111111),
+                              ),
+                              const SizedBox(width: 12),
+                              Flexible(
+                                child: Text(
+                                  'Use Mobile OTP',
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w700,
                                     color: const Color(0xFF111111),
                                   ),
                                 ),
@@ -422,19 +464,6 @@ class _AuthScreenState extends State<AuthScreen> {
                         ),
                       ),
                       const SizedBox(height: 18),
-
-                      OutlinedButton.icon(
-                        icon: const Icon(Icons.sms_outlined),
-                        onPressed: _isLoading
-                            ? null
-                            : () => Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => PhoneAuth(signup: !_isLogin),
-                                ),
-                              ),
-                        label: const Text('Use mobile OTP'),
-                      ),
 
                       // Divider "or continue with email"
                       Row(
@@ -766,63 +795,64 @@ class GoogleIcon extends StatelessWidget {
 class _GoogleLogoPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
-    final double w = size.width;
-    final double h = size.height;
+    final s = size.width / 24.0;
+    canvas.save();
+    canvas.scale(s, s);
 
-    final redPaint = Paint()..color = const Color(0xFFEA4335);
-    final bluePaint = Paint()..color = const Color(0xFF4285F4);
-    final yellowPaint = Paint()..color = const Color(0xFFFBBC05);
-    final greenPaint = Paint()..color = const Color(0xFF34A853);
-
-    final center = Offset(w / 2, h / 2);
-    final radius = w / 2;
-
-    // Draw Google 4-color arcs
-    final rect = Rect.fromCircle(center: center, radius: radius);
-
-    // Blue (Right)
-    final bluePath = Path()
-      ..moveTo(center.dx, center.dy)
-      ..arcTo(rect, -0.785, 1.57, false)
+    // Blue right bar & arc (official Google G paths matching website)
+    final blue = Path()
+      ..moveTo(22.56, 12.25)
+      ..cubicTo(22.56, 11.47, 22.49, 10.72, 22.36, 10.0)
+      ..lineTo(12.0, 10.0)
+      ..lineTo(12.0, 14.26)
+      ..lineTo(17.92, 14.26)
+      ..cubicTo(17.66, 15.63, 16.88, 16.79, 15.72, 17.58)
+      ..lineTo(15.72, 20.35)
+      ..lineTo(19.29, 20.35)
+      ..cubicTo(21.37, 18.43, 22.56, 15.61, 22.56, 12.25)
       ..close();
-    canvas.drawPath(bluePath, bluePaint);
+    canvas.drawPath(blue, Paint()..color = const Color(0xFF4285F4));
 
-    // Green (Bottom)
-    final greenPath = Path()
-      ..moveTo(center.dx, center.dy)
-      ..arcTo(rect, 0.785, 1.57, false)
+    // Green bottom arc
+    final green = Path()
+      ..moveTo(12.0, 23.0)
+      ..cubicTo(14.97, 23.0, 17.46, 22.02, 19.28, 20.34)
+      ..lineTo(15.71, 17.57)
+      ..cubicTo(14.73, 18.23, 13.48, 18.63, 12.0, 18.63)
+      ..cubicTo(9.14, 18.63, 6.71, 16.7, 5.84, 14.1)
+      ..lineTo(2.18, 14.1)
+      ..lineTo(2.18, 16.94)
+      ..cubicTo(3.99, 20.53, 7.7, 23.0, 12.0, 23.0)
       ..close();
-    canvas.drawPath(greenPath, greenPaint);
+    canvas.drawPath(green, Paint()..color = const Color(0xFF34A853));
 
-    // Yellow (Left)
-    final yellowPath = Path()
-      ..moveTo(center.dx, center.dy)
-      ..arcTo(rect, 2.356, 1.57, false)
+    // Yellow left arc
+    final yellow = Path()
+      ..moveTo(5.84, 14.09)
+      ..cubicTo(5.62, 13.43, 5.49, 12.73, 5.49, 12.0)
+      ..cubicTo(5.49, 11.27, 5.62, 10.57, 5.84, 9.91)
+      ..lineTo(5.84, 7.07)
+      ..lineTo(2.18, 7.07)
+      ..cubicTo(1.43, 8.55, 1.0, 10.22, 1.0, 12.0)
+      ..cubicTo(1.0, 13.78, 1.43, 15.45, 2.18, 16.93)
+      ..lineTo(5.03, 14.71)
+      ..lineTo(5.84, 14.09)
       ..close();
-    canvas.drawPath(yellowPath, yellowPaint);
+    canvas.drawPath(yellow, Paint()..color = const Color(0xFFFBBC05));
 
-    // Red (Top)
-    final redPath = Path()
-      ..moveTo(center.dx, center.dy)
-      ..arcTo(rect, 3.927, 1.57, false)
+    // Red top arc
+    final red = Path()
+      ..moveTo(12.0, 5.38)
+      ..cubicTo(13.62, 5.38, 15.06, 5.94, 16.21, 7.02)
+      ..lineTo(19.36, 3.87)
+      ..cubicTo(17.45, 2.09, 14.97, 1.0, 12.0, 1.0)
+      ..cubicTo(7.7, 1.0, 3.99, 3.47, 2.18, 7.07)
+      ..lineTo(5.84, 9.91)
+      ..cubicTo(6.71, 7.31, 9.14, 5.38, 12.0, 5.38)
       ..close();
-    canvas.drawPath(redPath, redPaint);
+    canvas.drawPath(red, Paint()..color = const Color(0xFFEA4335));
 
-    // Inner White Cutout
-    final whitePaint = Paint()..color = Colors.white;
-    canvas.drawCircle(center, radius * 0.58, whitePaint);
-
-    // Blue Bar
-    final barPaint = Paint()
-      ..color = const Color(0xFF4285F4)
-      ..strokeCap = StrokeCap.square;
-    final barRect = Rect.fromLTRB(
-      center.dx - radius * 0.05,
-      center.dy - radius * 0.22,
-      w,
-      center.dy + radius * 0.22,
-    );
-    canvas.drawRect(barRect, barPaint);
+    canvas.restore();
   }
 
   @override

@@ -1300,7 +1300,7 @@ class _SearchResultCard extends StatelessWidget {
   }
 }
 
-class _CategoryShelf extends StatelessWidget {
+class _CategoryShelf extends StatefulWidget {
   final _ShelfConfig shelf;
   final VoidCallback onViewAll;
   final ValueChanged<StudySubjectMeta> onTapSubject;
@@ -1312,7 +1312,26 @@ class _CategoryShelf extends StatelessWidget {
   });
 
   @override
+  State<_CategoryShelf> createState() => _CategoryShelfState();
+}
+
+class _CategoryShelfState extends State<_CategoryShelf>
+    with AutomaticKeepAliveClientMixin {
+  final ScrollController _railController = ScrollController();
+
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  void dispose() {
+    _railController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    super.build(context);
+    final shelf = widget.shelf;
     final screenW = MediaQuery.sizeOf(context).width;
     // 1.5x bigger cards with 4:3 aspect ratio (~1.75 cards visible across mobile)
     final cardWidth = ((screenW - 32 - 14) / 1.78).clamp(182.0, 232.0);
@@ -1334,7 +1353,7 @@ class _CategoryShelf extends StatelessWidget {
               ),
             ),
             InkWell(
-              onTap: onViewAll,
+              onTap: widget.onViewAll,
               borderRadius: BorderRadius.circular(8),
               child: const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 6, vertical: 4),
@@ -1361,7 +1380,10 @@ class _CategoryShelf extends StatelessWidget {
         SizedBox(
           height: cardHeight + 30,
           child: ListView.separated(
+            key: PageStorageKey('shelf_${shelf.artType}'),
+            controller: _railController,
             scrollDirection: Axis.horizontal,
+            physics: const ClampingScrollPhysics(),
             itemCount: studySubjectCards.length,
             separatorBuilder: (_, __) => const SizedBox(width: 12),
             itemBuilder: (context, i) {
@@ -1370,7 +1392,7 @@ class _CategoryShelf extends StatelessWidget {
                 category: shelf.artType,
                 subject: subj,
                 width: cardWidth,
-                onTap: () => onTapSubject(subj),
+                onTap: () => widget.onTapSubject(subj),
               );
             },
           ),
