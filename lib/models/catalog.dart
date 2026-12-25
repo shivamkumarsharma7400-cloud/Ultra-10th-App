@@ -149,5 +149,5 @@ String? youtubeVideoId(String value) {
 
 String? youtubeThumbnailUrl(String value) {
   final id = youtubeVideoId(value);
-  return id == null ? null : 'https://i.ytimg.com/vi/$id/hqdefault.jpg';
+  return id == null ? null : 'https://i.ytimg.com/vi/$id/mqdefault.jpg';
 }
