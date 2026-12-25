@@ -6,6 +6,13 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
+import android.graphics.Rect
 import android.view.View
 import android.widget.RemoteViews
 import java.util.Calendar
@@ -29,6 +36,14 @@ class Ultra10thWidgetProvider : AppWidgetProvider() {
         const val KEY_NOTICE_TITLE = "notice_title"
         const val KEY_NOTICE_BODY = "notice_body"
 
+        fun hasInstalledWidget(context: Context): Boolean {
+            val manager = AppWidgetManager.getInstance(context)
+            val ids = manager.getAppWidgetIds(
+                ComponentName(context, Ultra10thWidgetProvider::class.java)
+            )
+            return ids.isNotEmpty()
+        }
+
         fun updateAllWidgets(context: Context) {
             val manager = AppWidgetManager.getInstance(context)
             val ids = manager.getAppWidgetIds(
@@ -36,6 +51,29 @@ class Ultra10thWidgetProvider : AppWidgetProvider() {
             )
             for (id in ids) {
                 updateAppWidget(context, manager, id)
+            }
+        }
+
+        private fun getCircularLogo(context: Context): Bitmap? {
+            return try {
+                val src = BitmapFactory.decodeResource(context.resources, R.drawable.ultra_10th_logo)
+                    ?: return null
+                val size = minOf(src.width, src.height)
+                val target = 96
+                val output = Bitmap.createBitmap(target, target, Bitmap.Config.ARGB_8888)
+                val canvas = Canvas(output)
+                val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+                val radius = target / 2f
+                canvas.drawCircle(radius, radius, radius, paint)
+                paint.xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_IN)
+                val left = (src.width - size) / 2
+                val top = (src.height - size) / 2
+                val srcRect = Rect(left, top, left + size, top + size)
+                val dstRect = Rect(0, 0, target, target)
+                canvas.drawBitmap(src, srcRect, dstRect, paint)
+                output
+            } catch (_: Exception) {
+                null
             }
         }
 
@@ -78,6 +116,12 @@ class Ultra10thWidgetProvider : AppWidgetProvider() {
 
             val views = RemoteViews(context.packageName, R.layout.ultra10th_widget)
 
+            // Circular Ultra 10th logo
+            val logo = getCircularLogo(context)
+            if (logo != null) {
+                views.setImageViewBitmap(R.id.widget_logo, logo)
+            }
+
             // Notice Board text
             views.setTextViewText(
                 R.id.widget_notice_title,
@@ -91,7 +135,7 @@ class Ultra10thWidgetProvider : AppWidgetProvider() {
                 views.setViewVisibility(R.id.widget_notice_body, View.VISIBLE)
             }
 
-            // Countdown circle
+            // Countdown circle (white bold monospace on solid black circle)
             val days = calculateDaysRemaining(examDate)
             when {
                 days == null -> {

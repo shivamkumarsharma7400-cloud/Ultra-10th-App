@@ -6,12 +6,39 @@ import '../models/catalog.dart';
 class WidgetSync {
   static const _channel = MethodChannel('com.ultra10th.app/widget');
 
+  static bool get _isAndroid =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+  static Future<bool> hasWidget() async {
+    if (!_isAndroid) return true;
+    try {
+      final result = await _channel.invokeMethod<bool>('hasWidget');
+      return result ?? false;
+    } on MissingPluginException {
+      return true;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  static Future<bool> requestPinWidget() async {
+    if (!_isAndroid) return false;
+    try {
+      final result = await _channel.invokeMethod<bool>('requestPinWidget');
+      return result ?? false;
+    } on MissingPluginException {
+      return false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   static Future<void> syncWidget({
     String? examDate,
     String? noticeTitle,
     String? noticeBody,
   }) async {
-    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    if (!_isAndroid) return;
     try {
       await _channel.invokeMethod('updateWidget', {
         if (examDate != null) 'examDate': examDate,
@@ -26,10 +53,11 @@ class WidgetSync {
   }
 
   static Future<void> syncFromFirestore() async {
-    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    if (!_isAndroid) return;
     try {
       final db = FirebaseFirestore.instance;
-      final examSnap = await db.collection('app_config').doc('board_exam').get();
+      final examSnap =
+          await db.collection('app_config').doc('board_exam').get();
       final examDate = examSnap.data()?['examDate'] as String?;
 
       final noticeSnap = await db.collection(notices).get();

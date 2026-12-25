@@ -6,6 +6,7 @@ import '../models/mcq_test_model.dart';
 import '../models/user_model.dart';
 import '../services/firebase_service.dart';
 import '../services/widget_sync.dart';
+import '../widgets/study_art.dart';
 import 'account.dart';
 import 'admin.dart';
 import 'auth_screen.dart';
@@ -41,11 +42,89 @@ class _StudyHubState extends State<StudyHub> {
 
   StreamSubscription<DocumentSnapshot<Data>>? _examSub;
   StreamSubscription<QuerySnapshot<Data>>? _noticeSub;
+  bool _widgetPromptShown = false;
 
   @override
   void initState() {
     super.initState();
     _startWidgetSync();
+    if (widget.user != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _checkAndPromptWidget();
+      });
+    }
+  }
+
+  Future<void> _checkAndPromptWidget() async {
+    if (!mounted || _widgetPromptShown || widget.user == null) return;
+    _widgetPromptShown = true;
+    final has = await WidgetSync.hasWidget();
+    if (has || !mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: _surface,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: Row(
+          children: [
+            ClipOval(
+              child: Image.asset(
+                'assets/images/ultra-10th-logo.jpg',
+                width: 32,
+                height: 32,
+                fit: BoxFit.cover,
+              ),
+            ),
+            const SizedBox(width: 10),
+            const Expanded(
+              child: Text(
+                'Add Home Screen Widget',
+                style: TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                  color: _ink,
+                ),
+              ),
+            ),
+          ],
+        ),
+        content: const Text(
+          'See latest notices and your Board Exam countdown right on your phone home screen.',
+          style: TextStyle(fontSize: 14, color: _muted, height: 1.4),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            style: TextButton.styleFrom(foregroundColor: _muted),
+            child: const Text('Later'),
+          ),
+          FilledButton(
+            onPressed: () async {
+              Navigator.pop(ctx);
+              final ok = await WidgetSync.requestPinWidget();
+              if (!ok && mounted) {
+                feedbackMessage(
+                  context,
+                  'Long-press Home Screen → Widgets → Ultra 10th to add.',
+                );
+              }
+            },
+            style: FilledButton.styleFrom(
+              backgroundColor: _ink,
+              foregroundColor: _surface,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+            child: const Text(
+              'Add Widget',
+              style: TextStyle(fontWeight: FontWeight.w700),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   void _startWidgetSync() {
@@ -646,82 +725,6 @@ const _shelves = <_ShelfConfig>[
   ),
 ];
 
-class _SubjectMeta {
-  final String name;
-  final String shortLabel;
-  final String symbol;
-  final Color colorA;
-  final Color colorB;
-  final Color softBg;
-  final Color ink;
-  const _SubjectMeta({
-    required this.name,
-    required this.shortLabel,
-    required this.symbol,
-    required this.colorA,
-    required this.colorB,
-    required this.softBg,
-    required this.ink,
-  });
-}
-
-const _subjectCards = <_SubjectMeta>[
-  _SubjectMeta(
-    name: 'Hindi',
-    shortLabel: 'Hindi',
-    symbol: 'अ',
-    colorA: Color(0xFFEF4E5E),
-    colorB: Color(0xFFC93245),
-    softBg: Color(0xFFFDF2F3),
-    ink: Color(0xFF9F1C2C),
-  ),
-  _SubjectMeta(
-    name: 'English',
-    shortLabel: 'English',
-    symbol: 'Aa',
-    colorA: Color(0xFF3E84F7),
-    colorB: Color(0xFF205BC2),
-    softBg: Color(0xFFF0F6FF),
-    ink: Color(0xFF1A479C),
-  ),
-  _SubjectMeta(
-    name: 'Mathematics',
-    shortLabel: 'Math',
-    symbol: 'π',
-    colorA: Color(0xFF9B5CF6),
-    colorB: Color(0xFF6B32C9),
-    softBg: Color(0xFFF6F1FF),
-    ink: Color(0xFF5521A8),
-  ),
-  _SubjectMeta(
-    name: 'Science',
-    shortLabel: 'Science',
-    symbol: '⚛',
-    colorA: Color(0xFF15AC82),
-    colorB: Color(0xFF0A7D5C),
-    softBg: Color(0xFFEDFBF6),
-    ink: Color(0xFF065F46),
-  ),
-  _SubjectMeta(
-    name: 'Social Science',
-    shortLabel: 'SST',
-    symbol: '◎',
-    colorA: Color(0xFFF39134),
-    colorB: Color(0xFFCA6612),
-    softBg: Color(0xFFFFF5EB),
-    ink: Color(0xFF9A4809),
-  ),
-  _SubjectMeta(
-    name: 'Sanskrit',
-    shortLabel: 'Sanskrit',
-    symbol: 'ज्ञ',
-    colorA: Color(0xFFD9589A),
-    colorB: Color(0xFFA62F6E),
-    softBg: Color(0xFFFDF2F8),
-    ink: Color(0xFF831843),
-  ),
-];
-
 class _HomeDashboard extends StatefulWidget {
   final UserModel? user;
   final VoidCallback? onLogin;
@@ -1092,7 +1095,7 @@ class _SearchResultCard extends StatelessWidget {
 class _CategoryShelf extends StatelessWidget {
   final _ShelfConfig shelf;
   final VoidCallback onViewAll;
-  final ValueChanged<_SubjectMeta> onTapSubject;
+  final ValueChanged<StudySubjectMeta> onTapSubject;
 
   const _CategoryShelf({
     required this.shelf,
@@ -1102,6 +1105,9 @@ class _CategoryShelf extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final screenW = MediaQuery.sizeOf(context).width;
+    // Bigger cards matching website mobile rail (~2.5 cards visible across screen)
+    final cardSize = ((screenW - 32 - 22) / 2.55).clamp(124.0, 152.0);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1112,9 +1118,9 @@ class _CategoryShelf extends StatelessWidget {
             Text(
               shelf.title,
               style: const TextStyle(
-                fontSize: 18,
+                fontSize: 19,
                 fontWeight: FontWeight.w800,
-                letterSpacing: -0.3,
+                letterSpacing: -0.4,
                 color: _ink,
               ),
             ),
@@ -1142,184 +1148,25 @@ class _CategoryShelf extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 11),
         SizedBox(
-          height: 132,
+          height: cardSize + 30,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
-            itemCount: _subjectCards.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 10),
+            itemCount: studySubjectCards.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 12),
             itemBuilder: (context, i) {
-              final subj = _subjectCards[i];
-              return _SubjectPosterCard(
-                artType: shelf.artType,
+              final subj = studySubjectCards[i];
+              return StudyPosterCard(
+                category: shelf.artType,
                 subject: subj,
+                size: cardSize,
                 onTap: () => onTapSubject(subj),
               );
             },
           ),
         ),
       ],
-    );
-  }
-}
-
-class _SubjectPosterCard extends StatelessWidget {
-  final String artType;
-  final _SubjectMeta subject;
-  final VoidCallback onTap;
-
-  const _SubjectPosterCard({
-    required this.artType,
-    required this.subject,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final isSolid = artType == 'videos' || artType == 'mcq';
-    final badgeIcon = switch (artType) {
-      'videos' => Icons.play_arrow_rounded,
-      'mcq' => Icons.quiz_outlined,
-      'notes' => Icons.menu_book_outlined,
-      'slidedeck' => Icons.slideshow_outlined,
-      'questions' => Icons.help_outline_rounded,
-      _ => Icons.assignment_outlined,
-    };
-
-    return SizedBox(
-      width: 104,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: Column(
-          children: [
-            Expanded(
-              child: Container(
-                width: 104,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(14),
-                  gradient: isSolid
-                      ? LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [subject.colorA, subject.colorB],
-                        )
-                      : null,
-                  color: isSolid ? null : subject.softBg,
-                  border: Border.all(
-                    color: isSolid
-                        ? Colors.transparent
-                        : subject.colorA.withValues(alpha: 0.25),
-                  ),
-                ),
-                child: Stack(
-                  children: [
-                    Positioned(
-                      top: 7,
-                      left: 7,
-                      child: Container(
-                        width: 22,
-                        height: 22,
-                        decoration: BoxDecoration(
-                          color: isSolid
-                              ? Colors.white.withValues(alpha: 0.22)
-                              : Colors.white,
-                          borderRadius: BorderRadius.circular(6),
-                          border: isSolid
-                              ? null
-                              : Border.all(
-                                  color: subject.colorA.withValues(alpha: 0.25),
-                                ),
-                        ),
-                        child: Icon(
-                          badgeIcon,
-                          size: 13,
-                          color: isSolid ? Colors.white : subject.ink,
-                        ),
-                      ),
-                    ),
-                    Center(
-                      child: _ArtGlyph(
-                        artType: artType,
-                        subject: subject,
-                        isSolid: isSolid,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              subject.shortLabel,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w700,
-                color: _ink,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ArtGlyph extends StatelessWidget {
-  final String artType;
-  final _SubjectMeta subject;
-  final bool isSolid;
-
-  const _ArtGlyph({
-    required this.artType,
-    required this.subject,
-    required this.isSolid,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Text(
-      subject.symbol,
-      style: TextStyle(
-        fontSize: isSolid ? 34 : 26,
-        fontWeight: FontWeight.w900,
-        color: isSolid ? Colors.white : subject.ink,
-        height: 1,
-      ),
-    );
-
-    if (isSolid) return Padding(padding: const EdgeInsets.only(top: 10), child: text);
-
-    return Container(
-      margin: const EdgeInsets.only(top: 10),
-      width: 56,
-      height: 56,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(
-          artType == 'questions'
-              ? 28
-              : artType == 'slidedeck'
-                  ? 8
-                  : 12,
-        ),
-        border: Border.all(
-          color: subject.ink,
-          width: artType == 'samplepaper' ? 2 : 1.6,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: subject.ink.withValues(alpha: 0.08),
-            offset: const Offset(2, 2),
-            blurRadius: 0,
-          ),
-        ],
-      ),
-      child: text,
     );
   }
 }
