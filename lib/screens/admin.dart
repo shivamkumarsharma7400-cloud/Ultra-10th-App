@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import '../models/catalog.dart';
+import '../services/widget_sync.dart';
 import 'study_hub.dart';
 import 'account.dart';
 import 'editor.dart';
@@ -280,6 +281,7 @@ class _ExamDateAdminCard extends StatelessWidget {
             'examDate': isoDate,
             'updatedAt': FieldValue.serverTimestamp(),
           }, SetOptions(merge: true));
+      await WidgetSync.syncWidget(examDate: isoDate);
       if (context.mounted) {
         feedbackMessage(context, 'Board exam date updated.');
       }
