@@ -188,23 +188,45 @@ class Catalog extends StatefulWidget {
   final String section;
   final VoidCallback? onLogin;
   final bool manage;
+  final String initialCategory;
+  final bool standaloneScreen;
   const Catalog({
     super.key,
     required this.section,
     this.onLogin,
     this.manage = false,
+    this.initialCategory = '',
+    this.standaloneScreen = false,
   });
   @override
   State<Catalog> createState() => _CatalogState();
 }
 
 class _CatalogState extends State<Catalog> {
-  String category = '', subject = '', query = '';
+  late String category = widget.initialCategory;
+  String subject = '', query = '';
   String get section => widget.section;
   late Stream<QuerySnapshot<Data>> feed = subscribe();
   Stream<QuerySnapshot<Data>> subscribe() =>
       FirebaseFirestore.instance.collection(section).snapshots();
   final search = TextEditingController();
+
+  void openCategoryScreen(String catKey, String title) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => Scaffold(
+          appBar: AppBar(title: Text(title)),
+          body: Catalog(
+            section: section,
+            onLogin: widget.onLogin,
+            manage: widget.manage,
+            initialCategory: catKey,
+            standaloneScreen: true,
+          ),
+        ),
+      ),
+    );
+  }
   @override
   void dispose() {
     search.dispose();
@@ -304,71 +326,56 @@ class _CatalogState extends State<Catalog> {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(
-                    sections[section]!,
-                    style: const TextStyle(
-                      fontSize: 25,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.8,
-                    ),
-                  ),
-                  if (!widget.manage && section == resources)
-                    Container(
-                      margin: const EdgeInsets.only(top: 14),
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: const Color(0xff191919),
-                        borderRadius: BorderRadius.circular(18),
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                  if (!widget.standaloneScreen)
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          sections[section]!,
+                          style: const TextStyle(
+                            fontSize: 25,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.8,
+                          ),
+                        ),
+                        if (!widget.manage && section == resources)
+                          TextButton(
+                            onPressed: () => openCategoryScreen(
+                              category,
+                              category.isEmpty
+                                  ? 'All Resources'
+                                  : (resourceTypes[category] ?? 'Resources'),
+                            ),
+                            child: const Row(
+                              mainAxisSize: MainAxisSize.min,
                               children: [
-                                const Text(
-                                  'Cartoon lessons',
-                                  style: TextStyle(
-                                    fontSize: 18,
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                const Text(
-                                  'Revise a chapter with Ultra 10th.',
-                                  style: TextStyle(
-                                    color: Colors.white70,
-                                    fontSize: 13,
-                                  ),
-                                ),
-                                TextButton.icon(
-                                  style: TextButton.styleFrom(
-                                    foregroundColor: const Color(0xffffe2a2),
-                                    padding: EdgeInsets.zero,
-                                  ),
-                                  onPressed: () => openLink(
-                                    context,
-                                    'https://www.youtube.com/@ultra_10th',
-                                  ),
-                                  icon: const Icon(Icons.play_circle_outline),
-                                  label: const Text('Watch on YouTube'),
-                                ),
+                                Text('View all'),
+                                SizedBox(width: 4),
+                                Icon(Icons.chevron_right, size: 18),
                               ],
                             ),
                           ),
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(12),
-                            child: Image.asset(
-                              'assets/images/cartoon-learning.png',
-                              width: 88,
-                              height: 94,
-                              fit: BoxFit.cover,
-                            ),
-                          ),
-                        ],
+                      ],
+                    ),
+                  if (!widget.manage &&
+                      !widget.standaloneScreen &&
+                      section == resources) ...[
+                    Container(
+                      margin: const EdgeInsets.only(top: 14),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: const Color(0xFFE1E1E1)),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: Image.asset(
+                        'assets/images/ultra-10th-banner.jpg',
+                        width: double.infinity,
+                        fit: BoxFit.fitWidth,
                       ),
                     ),
+                    const SizedBox(height: 12),
+                    const _DashboardWidgets(),
+                  ],
                   const SizedBox(height: 14),
                   TextField(
                     controller: search,
@@ -407,8 +414,16 @@ class _CatalogState extends State<Catalog> {
                                 showCheckmark: false,
                                 label: Text(e.value),
                                 selected: e.key == category,
-                                onSelected: (_) =>
-                                    setState(() => category = e.key),
+                                onSelected: (_) {
+                                  if (!widget.standaloneScreen &&
+                                      !widget.manage &&
+                                      section == resources &&
+                                      e.key.isNotEmpty) {
+                                    openCategoryScreen(e.key, e.value);
+                                  } else {
+                                    setState(() => category = e.key);
+                                  }
+                                },
                               ),
                             ),
                         ],
@@ -549,6 +564,249 @@ class _CatalogState extends State<Catalog> {
           },
         );
       },
+    );
+  }
+}
+
+class _DashboardWidgets extends StatelessWidget {
+  const _DashboardWidgets();
+
+  int? _daysRemaining(String? isoDate) {
+    if (isoDate == null || isoDate.trim().isEmpty) return null;
+    final parsed = DateTime.tryParse(isoDate.trim());
+    if (parsed == null) return null;
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final target = DateTime(parsed.year, parsed.month, parsed.day);
+    return target.difference(today).inDays;
+  }
+
+  String _formatDate(BuildContext context, String? isoDate) {
+    if (isoDate == null || isoDate.trim().isEmpty) return 'Not set yet';
+    final parsed = DateTime.tryParse(isoDate.trim());
+    if (parsed == null) return isoDate;
+    return MaterialLocalizations.of(context).formatMediumDate(parsed);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+        // 1. Board Exam Countdown Widget
+        Expanded(
+          child: StreamBuilder<DocumentSnapshot<Data>>(
+            stream: FirebaseFirestore.instance
+                .collection('app_config')
+                .doc('board_exam')
+                .snapshots(),
+            builder: (context, snap) {
+              final data = snap.data?.data();
+              final title = (data?['title'] as String?)?.trim();
+              final examDate = data?['examDate'] as String?;
+              final days = _daysRemaining(examDate);
+              final label = (title != null && title.isNotEmpty)
+                  ? title
+                  : 'Board Exam';
+              final displayCount = days == null
+                  ? '--'
+                  : (days < 0 ? '0' : '$days');
+              final subText = days == null
+                  ? 'Date soon'
+                  : days == 0
+                  ? 'Exam today!'
+                  : days < 0
+                  ? 'Started'
+                  : days == 1
+                  ? '1 day left'
+                  : 'Days left';
+
+              return Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: const Color(0xFFE1E1E1)),
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Container(
+                      width: 68,
+                      height: 68,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: const Color(0xFF111111),
+                        border: Border.all(
+                          color: const Color(0xFFDEDEDE),
+                          width: 3,
+                        ),
+                      ),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                          child: Text(
+                            displayCount,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 24,
+                              fontWeight: FontWeight.w900,
+                              height: 1,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      subText.toUpperCase(),
+                      style: const TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.7,
+                        color: Color(0xFF111111),
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.black87,
+                      ),
+                    ),
+                    Text(
+                      _formatDate(context, examDate),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 10.5,
+                        color: Colors.black54,
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+        const SizedBox(width: 10),
+        // 2. Recent Notice Widget
+        Expanded(
+          child: StreamBuilder<QuerySnapshot<Data>>(
+            stream: FirebaseFirestore.instance.collection(notices).snapshots(),
+            builder: (context, snap) {
+              final items =
+                  snap.data?.docs
+                      .where((d) => d.data()['isActive'] != false)
+                      .toList() ??
+                  [];
+              items.sort(byDate);
+              final latest = items.isNotEmpty ? items.first : null;
+              final latestData = latest?.data();
+              final dateMs = latestData != null ? timeOf(latestData) : 0;
+
+              return Material(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(16),
+                  onTap: latestData != null
+                      ? () => readNotice(context, latestData)
+                      : null,
+                  child: Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: const Color(0xFFE1E1E1)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Row(
+                          children: const [
+                            Icon(
+                              Icons.campaign_outlined,
+                              size: 16,
+                              color: Color(0xFF111111),
+                            ),
+                            SizedBox(width: 5),
+                            Expanded(
+                              child: Text(
+                                'RECENT NOTICE',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 0.7,
+                                  color: Color(0xFF606060),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          latestData?['title'] as String? ??
+                              'No new notices yet.',
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                            height: 1.3,
+                            color: Color(0xFF111111),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                dateMs > 0
+                                    ? MaterialLocalizations.of(context)
+                                          .formatShortDate(
+                                            DateTime.fromMillisecondsSinceEpoch(
+                                              dateMs,
+                                            ),
+                                          )
+                                    : 'Updates here',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  color: Colors.black54,
+                                ),
+                              ),
+                            ),
+                            if (latestData != null)
+                              const Icon(
+                                Icons.chevron_right,
+                                size: 16,
+                                color: Colors.black54,
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+      ),
     );
   }
 }

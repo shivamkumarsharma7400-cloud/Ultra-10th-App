@@ -41,6 +41,7 @@ class _AdminPanelState extends State<AdminPanel> {
               )
             : Column(
                 children: [
+                  const _ExamDateAdminCard(),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 18),
                     child: DropdownButton<String>(
@@ -196,6 +197,137 @@ class AdminRecord extends StatelessWidget {
         subtitle: SelectableText(details),
         trailing: requestsTab ? AdminMenu(doc: doc) : null,
       ),
+    );
+  }
+}
+
+class _ExamDateAdminCard extends StatelessWidget {
+  const _ExamDateAdminCard();
+
+  Future<void> _editExamDate(
+    BuildContext context,
+    String currentTitle,
+    String? currentDate,
+  ) async {
+    final titleCtrl = TextEditingController(
+      text: currentTitle.isNotEmpty ? currentTitle : 'Board Exam',
+    );
+    DateTime picked =
+        DateTime.tryParse(currentDate ?? '') ??
+        DateTime.now().add(const Duration(days: 60));
+
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Text('Board Exam Countdown'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextField(
+                controller: titleCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Exam Title',
+                  hintText: 'e.g. Class 10 Board Exam',
+                ),
+              ),
+              const SizedBox(height: 16),
+              OutlinedButton.icon(
+                icon: const Icon(Icons.calendar_today_outlined, size: 18),
+                label: Text(
+                  MaterialLocalizations.of(ctx).formatMediumDate(picked),
+                ),
+                onPressed: () async {
+                  final chosen = await showDatePicker(
+                    context: ctx,
+                    initialDate: picked,
+                    firstDate: DateTime(2025),
+                    lastDate: DateTime(2035),
+                  );
+                  if (chosen != null) {
+                    setDialogState(() => picked = chosen);
+                  }
+                },
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Save Date'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (saved != true || !context.mounted) return;
+    final isoDate =
+        '${picked.year.toString().padLeft(4, '0')}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
+    try {
+      await FirebaseFirestore.instance
+          .collection('app_config')
+          .doc('board_exam')
+          .set({
+            'title': titleCtrl.text.trim().isEmpty
+                ? 'Board Exam'
+                : titleCtrl.text.trim(),
+            'examDate': isoDate,
+            'updatedAt': FieldValue.serverTimestamp(),
+          }, SetOptions(merge: true));
+      if (context.mounted) {
+        feedbackMessage(context, 'Board exam date updated.');
+      }
+    } catch (_) {
+      if (context.mounted) {
+        feedbackMessage(context, 'Unable to save exam date.');
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<DocumentSnapshot<Data>>(
+      stream: FirebaseFirestore.instance
+          .collection('app_config')
+          .doc('board_exam')
+          .snapshots(),
+      builder: (context, snap) {
+        final data = snap.data?.data();
+        final title = (data?['title'] as String?)?.trim() ?? 'Board Exam';
+        final examDate = data?['examDate'] as String?;
+        final parsed = examDate != null ? DateTime.tryParse(examDate) : null;
+        final subtitle = parsed != null
+            ? MaterialLocalizations.of(context).formatMediumDate(parsed)
+            : 'No final date set';
+
+        return Container(
+          margin: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: const Color(0xFFE1E1E1)),
+          ),
+          child: ListTile(
+            dense: true,
+            leading: const Icon(Icons.timer_outlined, color: Color(0xFF111111)),
+            title: Text(
+              title,
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            subtitle: Text('Final date: $subtitle'),
+            trailing: TextButton(
+              onPressed: () => _editExamDate(context, title, examDate),
+              child: const Text('Set Date'),
+            ),
+          ),
+        );
+      },
     );
   }
 }
