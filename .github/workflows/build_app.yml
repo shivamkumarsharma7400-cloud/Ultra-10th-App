@@ -15,6 +15,9 @@ on:
           - 'apk'
           - 'aab'
 
+permissions:
+  contents: write
+
 jobs:
   build:
     name: Build Android Release (${{ github.event.inputs.build_target || 'both' }})
@@ -67,20 +70,31 @@ jobs:
           flutter test --no-pub
           echo "APP_VERSION=$(awk '/^version:/ {print $2}' pubspec.yaml)" >> "$GITHUB_ENV"
 
-      - name: Build APK (Installable App)
+      - name: Build APK (Split per ABI for smaller & faster downloads)
         if: ${{ github.event.inputs.build_target == 'both' || github.event.inputs.build_target == 'apk' || github.event.inputs.build_target == null }}
-        run: flutter build apk --release --android-skip-build-dependency-validation
+        run: flutter build apk --release --split-per-abi --android-skip-build-dependency-validation
 
       - name: Build App Bundle (Google Play Store AAB)
         if: ${{ github.event.inputs.build_target == 'both' || github.event.inputs.build_target == 'aab' || github.event.inputs.build_target == null }}
         run: flutter build appbundle --release --android-skip-build-dependency-validation
 
-      - name: Upload Release APK Artifact
+      - name: Upload ARM64 Release APK Artifact (Most Android Phones)
         if: ${{ github.event.inputs.build_target == 'both' || github.event.inputs.build_target == 'apk' || github.event.inputs.build_target == null }}
         uses: actions/upload-artifact@v4
         with:
-          name: Ultra-10th-v${{ env.APP_VERSION }}-Release-APK
-          path: build/app/outputs/flutter-apk/app-release.apk
+          name: Ultra-10th-v${{ env.APP_VERSION }}-arm64-v8a-APK
+          path: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload ARMv7 Release APK Artifact (Older 32-bit Phones)
+        if: ${{ github.event.inputs.build_target == 'both' || github.event.inputs.build_target == 'apk' || github.event.inputs.build_target == null }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ultra-10th-v${{ env.APP_VERSION }}-armeabi-v7a-APK
+          path: build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
+          compression-level: 0
           if-no-files-found: error
           retention-days: 30
 
@@ -90,8 +104,33 @@ jobs:
         with:
           name: Ultra-10th-v${{ env.APP_VERSION }}-PlayStore-AAB
           path: build/app/outputs/bundle/release/app-release.aab
+          compression-level: 0
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish Fast Direct Download (GitHub Release)
+        if: ${{ github.ref == 'refs/heads/main' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="latest-build"
+          ASSETS=""
+          if [ -f "build/app/outputs/flutter-apk/app-arm64-v8a-release.apk" ]; then
+            cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk "Ultra-10th-arm64-v8a.apk"
+            ASSETS="$ASSETS Ultra-10th-arm64-v8a.apk"
+          fi
+          if [ -f "build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk" ]; then
+            cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk "Ultra-10th-armeabi-v7a.apk"
+            ASSETS="$ASSETS Ultra-10th-armeabi-v7a.apk"
+          fi
+          if [ -n "$ASSETS" ]; then
+            gh release delete "$TAG" --yes 2>/dev/null || true
+            git push origin ":refs/tags/$TAG" 2>/dev/null || true
+            gh release create "$TAG" $ASSETS \
+              --title "Ultra 10th Latest Build (v${{ env.APP_VERSION }})" \
+              --notes "Direct fast APK downloads (split-per-abi for smaller size)." \
+              --latest
+          fi
 
       - name: Generate Build Summary
         run: |
@@ -104,6 +143,10 @@ jobs:
           echo "| **Version** | \`${{ env.APP_VERSION }}\` |" >> $GITHUB_STEP_SUMMARY
           echo "| **Signing Status** | **${{ env.SIGNED_STATUS }}** |" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "### 📦 Generated Files (Available in Actions Artifacts):" >> $GITHUB_STEP_SUMMARY
-          echo "- **Release APK**: For direct installation on Android phones/tablets" >> $GITHUB_STEP_SUMMARY
+          echo "### ⚡ Fast Direct Downloads (GitHub Releases):" >> $GITHUB_STEP_SUMMARY
+          echo "- **Most Phones (64-bit):** [Ultra-10th-arm64-v8a.apk](https://github.com/${{ github.repository }}/releases/download/latest-build/Ultra-10th-arm64-v8a.apk)" >> $GITHUB_STEP_SUMMARY
+          echo "- **Older Phones (32-bit):** [Ultra-10th-armeabi-v7a.apk](https://github.com/${{ github.repository }}/releases/download/latest-build/Ultra-10th-armeabi-v7a.apk)" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### 📦 Also Available in Actions Artifacts:" >> $GITHUB_STEP_SUMMARY
+          echo "- **arm64-v8a APK** & **armeabi-v7a APK** (split-per-abi, smaller size)" >> $GITHUB_STEP_SUMMARY
           echo "- **Play Store AAB**: Ready to upload directly into Google Play Console" >> $GITHUB_STEP_SUMMARY
