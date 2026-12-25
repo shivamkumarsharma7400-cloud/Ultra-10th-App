@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:google_sign_in/google_sign_in.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'phone_auth.dart';
+import 'study_hub.dart';
 import '../services/firebase_service.dart';
-import 'mcq_dashboard_screen.dart';
 
 class AuthScreen extends StatefulWidget {
   const AuthScreen({super.key});
@@ -15,7 +15,8 @@ class AuthScreen extends StatefulWidget {
 class _AuthScreenState extends State<AuthScreen> {
   final GoogleSignIn _googleSignIn = GoogleSignIn(
     scopes: ['email', 'profile'],
-    serverClientId: '390396391437-of2lr1jv8kq824n1j2ovg0an9ralbi94.apps.googleusercontent.com',
+    serverClientId:
+        '390396391437-of2lr1jv8kq824n1j2ovg0an9ralbi94.apps.googleusercontent.com',
   );
 
   bool _isLogin = true;
@@ -80,10 +81,10 @@ class _AuthScreenState extends State<AuthScreen> {
 
       if (!mounted) return;
       Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => McqDashboardScreen(user: user)),
+        MaterialPageRoute(builder: (_) => StudyHub(user: user)),
       );
     } catch (e) {
-      setState(() => _errorMessage = _formatError(e));
+      if (mounted) setState(() => _errorMessage = _formatError(e));
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -120,16 +121,16 @@ class _AuthScreenState extends State<AuthScreen> {
 
       if (!mounted) return;
       Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => McqDashboardScreen(user: user)),
+        MaterialPageRoute(builder: (_) => StudyHub(user: user)),
       );
     } catch (e) {
-      setState(() => _errorMessage = _formatError(e));
+      if (mounted) setState(() => _errorMessage = _formatError(e));
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
   }
 
-  // Native Google Sign-In with Fallback
+  // Native Google Sign-In
   Future<void> _handleGoogleSignIn() async {
     setState(() {
       _isLoading = true;
@@ -144,269 +145,25 @@ class _AuthScreenState extends State<AuthScreen> {
         return;
       }
 
+      final credentials = await googleUser.authentication;
       final user = await FirebaseService().signInWithGoogleAccount(
-        email: googleUser.email,
-        displayName: googleUser.displayName,
+        credentials.idToken,
+        credentials.accessToken,
       );
-
       if (!mounted) return;
       Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => McqDashboardScreen(user: user)),
+        MaterialPageRoute(builder: (_) => StudyHub(user: user)),
       );
     } catch (e) {
-      // If native SDK fails (e.g. SHA-1 not yet saved in Firebase Console), fallback to email sheet
       if (mounted) {
-        setState(() => _isLoading = false);
-        _showGoogleInputSheet();
+        setState(
+          () => _errorMessage =
+              'Google sign-in failed. Try again or use email or mobile OTP.',
+        );
       }
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
-  }
-
-  void _showGoogleInputSheet() {
-    final initialEmail = _isLogin
-        ? _loginEmailController.text.trim()
-        : _signupEmailController.text.trim();
-    final googleEmailController = TextEditingController(text: initialEmail);
-    final googleNameController = TextEditingController(
-      text: _signupNameController.text.trim(),
-    );
-    String? modalError;
-    bool modalLoading = false;
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => StatefulBuilder(
-        builder: (context, setModalState) => Container(
-          padding: EdgeInsets.only(
-            left: 24,
-            right: 24,
-            top: 24,
-            bottom: MediaQuery.of(context).viewInsets.bottom + 24,
-          ),
-          decoration: const BoxDecoration(
-            color: Color(0xFFFFFFFF),
-            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Drag Handle
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFE0E0E0),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 20),
-
-              // Title Header
-              Row(
-                children: [
-                  const GoogleIcon(size: 26),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Sign in with Google',
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w800,
-                            color: const Color(0xFF111111),
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        const Text(
-                          'Syncs with your Ultra 10th website account',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: Color(0xFF606060),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 20),
-
-              if (modalError != null)
-                Container(
-                  margin: const EdgeInsets.only(bottom: 16),
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFEF2F2),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: const Color(0xFFFECACA)),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.error_outline, color: Color(0xFFDC2626), size: 18),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          modalError!,
-                          style: const TextStyle(color: Color(0xFFDC2626), fontSize: 13),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
-              // Google Email Field
-              const Text(
-                'Google Account Email',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: Color(0xFF111111),
-                ),
-              ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: googleEmailController,
-                keyboardType: TextInputType.emailAddress,
-                style: const TextStyle(color: Color(0xFF111111), fontSize: 14),
-                decoration: InputDecoration(
-                  hintText: 'student@gmail.com',
-                  hintStyle: const TextStyle(color: Color(0xFF999999)),
-                  filled: true,
-                  fillColor: const Color(0xFFF7F7F7),
-                  prefixIcon: const Icon(Icons.mail_outline_rounded, color: Color(0xFF606060), size: 20),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: Color(0xFFDEDEDE)),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: Color(0xFF111111), width: 1.5),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 14),
-
-              // Name Field (Optional for first-time profile)
-              const Text(
-                'Student Name (Optional)',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: Color(0xFF111111),
-                ),
-              ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: googleNameController,
-                style: const TextStyle(color: Color(0xFF111111), fontSize: 14),
-                decoration: InputDecoration(
-                  hintText: 'Enter your name',
-                  hintStyle: const TextStyle(color: Color(0xFF999999)),
-                  filled: true,
-                  fillColor: const Color(0xFFF7F7F7),
-                  prefixIcon: const Icon(Icons.person_outline_rounded, color: Color(0xFF606060), size: 20),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: Color(0xFFDEDEDE)),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: Color(0xFF111111), width: 1.5),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 22),
-
-              // Action Button
-              SizedBox(
-                width: double.infinity,
-                height: 50,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF111111),
-                    foregroundColor: const Color(0xFFFFFFFF),
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  onPressed: modalLoading
-                      ? null
-                      : () async {
-                          final email = googleEmailController.text.trim();
-                          if (email.isEmpty || !email.contains('@')) {
-                            setModalState(() {
-                              modalError = 'Please enter a valid Google email.';
-                            });
-                            return;
-                          }
-
-                          setModalState(() {
-                            modalLoading = true;
-                            modalError = null;
-                          });
-
-                          try {
-                            final user = await FirebaseService().signInWithGoogleAccount(
-                              email: email,
-                              displayName: googleNameController.text.trim(),
-                            );
-
-                            if (!context.mounted) return;
-                            Navigator.pop(ctx); // Close sheet
-                            Navigator.of(context).pushReplacement(
-                              MaterialPageRoute(
-                                builder: (_) => McqDashboardScreen(user: user),
-                              ),
-                            );
-                          } catch (e) {
-                            setModalState(() {
-                              modalLoading = false;
-                              modalError = _formatError(e);
-                            });
-                          }
-                        },
-                  child: modalLoading
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                          ),
-                        )
-                      : Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            const GoogleIcon(size: 18),
-                            const SizedBox(width: 10),
-                            Text(
-                              'Continue with Google',
-                              style: GoogleFonts.plusJakartaSans(
-                                fontWeight: FontWeight.w700,
-                                fontSize: 15,
-                              ),
-                            ),
-                          ],
-                        ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
   }
 
   void _showForgotPasswordDialog() {
@@ -447,7 +204,10 @@ class _AuthScreenState extends State<AuthScreen> {
                 hintStyle: const TextStyle(color: Color(0xFF999999)),
                 filled: true,
                 fillColor: const Color(0xFFF7F7F7),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(10),
                   borderSide: const BorderSide(color: Color(0xFFDEDEDE)),
@@ -463,13 +223,18 @@ class _AuthScreenState extends State<AuthScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel', style: TextStyle(color: Color(0xFF606060))),
+            child: const Text(
+              'Cancel',
+              style: TextStyle(color: Color(0xFF606060)),
+            ),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
               backgroundColor: const Color(0xFF111111),
               foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
             ),
             onPressed: () async {
               final email = resetEmailController.text.trim();
@@ -480,7 +245,9 @@ class _AuthScreenState extends State<AuthScreen> {
                   if (mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
-                        content: Text('Password reset link sent to your email.'),
+                        content: Text(
+                          'Password reset link sent to your email.',
+                        ),
                         backgroundColor: Color(0xFF111111),
                       ),
                     );
@@ -488,7 +255,10 @@ class _AuthScreenState extends State<AuthScreen> {
                 } catch (e) {
                   if (mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(e.toString()), backgroundColor: const Color(0xFFDC2626)),
+                      SnackBar(
+                        content: Text(e.toString()),
+                        backgroundColor: const Color(0xFFDC2626),
+                      ),
                     );
                   }
                 }
@@ -553,7 +323,7 @@ class _AuthScreenState extends State<AuthScreen> {
                 const SizedBox(height: 4),
                 Text(
                   _isLogin
-                      ? 'Sign in to continue your Class 10 MCQ practice'
+                      ? 'Sign in to continue your Class 10 studies'
                       : 'Join Ultra 10th and start board exam practice',
                   textAlign: TextAlign.center,
                   style: const TextStyle(
@@ -623,7 +393,10 @@ class _AuthScreenState extends State<AuthScreen> {
                         onTap: _isLoading ? null : _handleGoogleSignIn,
                         borderRadius: BorderRadius.circular(12),
                         child: Container(
-                          padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 16),
+                          padding: const EdgeInsets.symmetric(
+                            vertical: 13,
+                            horizontal: 16,
+                          ),
                           decoration: BoxDecoration(
                             color: const Color(0xFFFFFFFF),
                             borderRadius: BorderRadius.circular(12),
@@ -634,12 +407,14 @@ class _AuthScreenState extends State<AuthScreen> {
                             children: [
                               const GoogleIcon(size: 20),
                               const SizedBox(width: 12),
-                              Text(
-                                'Continue with Google',
-                                style: GoogleFonts.plusJakartaSans(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w600,
-                                  color: const Color(0xFF111111),
+                              Flexible(
+                                child: Text(
+                                  'Continue with Google',
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                    color: const Color(0xFF111111),
+                                  ),
                                 ),
                               ),
                             ],
@@ -648,14 +423,34 @@ class _AuthScreenState extends State<AuthScreen> {
                       ),
                       const SizedBox(height: 18),
 
+                      OutlinedButton.icon(
+                        icon: const Icon(Icons.sms_outlined),
+                        onPressed: _isLoading
+                            ? null
+                            : () => Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => PhoneAuth(signup: !_isLogin),
+                                ),
+                              ),
+                        label: const Text('Use mobile OTP'),
+                      ),
+
                       // Divider "or continue with email"
                       Row(
                         children: [
-                          const Expanded(child: Divider(color: Color(0xFFE5E5E5), thickness: 1)),
+                          const Expanded(
+                            child: Divider(
+                              color: Color(0xFFE5E5E5),
+                              thickness: 1,
+                            ),
+                          ),
                           Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 12),
                             child: Text(
-                              _isLogin ? 'or sign in with email' : 'or sign up with email',
+                              _isLogin
+                                  ? 'or sign in with email'
+                                  : 'or sign up with email',
                               style: const TextStyle(
                                 fontSize: 12,
                                 color: Color(0xFF888888),
@@ -663,7 +458,12 @@ class _AuthScreenState extends State<AuthScreen> {
                               ),
                             ),
                           ),
-                          const Expanded(child: Divider(color: Color(0xFFE5E5E5), thickness: 1)),
+                          const Expanded(
+                            child: Divider(
+                              color: Color(0xFFE5E5E5),
+                              thickness: 1,
+                            ),
+                          ),
                         ],
                       ),
                       const SizedBox(height: 18),
@@ -672,7 +472,10 @@ class _AuthScreenState extends State<AuthScreen> {
                       if (_errorMessage != null)
                         Container(
                           margin: const EdgeInsets.only(bottom: 16),
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 12,
+                          ),
                           decoration: BoxDecoration(
                             color: const Color(0xFFFEF2F2),
                             borderRadius: BorderRadius.circular(10),
@@ -680,7 +483,11 @@ class _AuthScreenState extends State<AuthScreen> {
                           ),
                           child: Row(
                             children: [
-                              const Icon(Icons.error_outline, color: Color(0xFFDC2626), size: 18),
+                              const Icon(
+                                Icons.error_outline,
+                                color: Color(0xFFDC2626),
+                                size: 18,
+                              ),
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
@@ -713,11 +520,15 @@ class _AuthScreenState extends State<AuthScreen> {
                           prefixIcon: Icons.lock_outline_rounded,
                           suffixIcon: IconButton(
                             icon: Icon(
-                              _obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                              _obscurePassword
+                                  ? Icons.visibility_off_outlined
+                                  : Icons.visibility_outlined,
                               color: const Color(0xFF606060),
                               size: 18,
                             ),
-                            onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+                            onPressed: () => setState(
+                              () => _obscurePassword = !_obscurePassword,
+                            ),
                           ),
                         ),
                         Align(
@@ -771,11 +582,15 @@ class _AuthScreenState extends State<AuthScreen> {
                           prefixIcon: Icons.lock_outline_rounded,
                           suffixIcon: IconButton(
                             icon: Icon(
-                              _obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                              _obscurePassword
+                                  ? Icons.visibility_off_outlined
+                                  : Icons.visibility_outlined,
                               color: const Color(0xFF606060),
                               size: 18,
                             ),
-                            onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+                            onPressed: () => setState(
+                              () => _obscurePassword = !_obscurePassword,
+                            ),
                           ),
                         ),
                       ],
@@ -794,14 +609,18 @@ class _AuthScreenState extends State<AuthScreen> {
                               borderRadius: BorderRadius.circular(12),
                             ),
                           ),
-                          onPressed: _isLoading ? null : (_isLogin ? _handleLogin : _handleSignup),
+                          onPressed: _isLoading
+                              ? null
+                              : (_isLogin ? _handleLogin : _handleSignup),
                           child: _isLoading
                               ? const SizedBox(
                                   width: 20,
                                   height: 20,
                                   child: CircularProgressIndicator(
                                     strokeWidth: 2,
-                                    valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                                    valueColor: AlwaysStoppedAnimation<Color>(
+                                      Colors.white,
+                                    ),
                                   ),
                                 )
                               : Text(
@@ -815,6 +634,15 @@ class _AuthScreenState extends State<AuthScreen> {
                       ),
                     ],
                   ),
+                ),
+                TextButton(
+                  onPressed: _isLoading
+                      ? null
+                      : () => Navigator.push(
+                          context,
+                          MaterialPageRoute(builder: (_) => const StudyHub()),
+                        ),
+                  child: const Text('Explore free resources & help'),
                 ),
               ],
             ),
@@ -853,18 +681,28 @@ class _AuthScreenState extends State<AuthScreen> {
           decoration: InputDecoration(
             hintText: hintText,
             hintStyle: const TextStyle(color: Color(0xFF999999), fontSize: 14),
-            prefixIcon: Icon(prefixIcon, color: const Color(0xFF606060), size: 18),
+            prefixIcon: Icon(
+              prefixIcon,
+              color: const Color(0xFF606060),
+              size: 18,
+            ),
             suffixIcon: suffixIcon,
             filled: true,
             fillColor: const Color(0xFFFFFFFF),
-            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: 12,
+            ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10),
               borderSide: const BorderSide(color: Color(0xFFDEDEDE)),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10),
-              borderSide: const BorderSide(color: Color(0xFF111111), width: 1.5),
+              borderSide: const BorderSide(
+                color: Color(0xFF111111),
+                width: 1.5,
+              ),
             ),
           ),
         ),
@@ -901,7 +739,9 @@ class _TabButton extends StatelessWidget {
           style: TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w600,
-            color: isSelected ? const Color(0xFFFFFFFF) : const Color(0xFF606060),
+            color: isSelected
+                ? const Color(0xFFFFFFFF)
+                : const Color(0xFF606060),
           ),
         ),
       ),
@@ -918,9 +758,7 @@ class GoogleIcon extends StatelessWidget {
     return SizedBox(
       width: size,
       height: size,
-      child: CustomPaint(
-        painter: _GoogleLogoPainter(),
-      ),
+      child: CustomPaint(painter: _GoogleLogoPainter()),
     );
   }
 }

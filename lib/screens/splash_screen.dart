@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../services/firebase_service.dart';
 import 'auth_screen.dart';
-import 'mcq_dashboard_screen.dart';
+import 'study_hub.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -26,13 +26,15 @@ class _SplashScreenState extends State<SplashScreen>
       duration: const Duration(milliseconds: 800),
     );
 
-    _scaleAnimation = Tween<double>(begin: 0.95, end: 1.0).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic),
-    );
+    _scaleAnimation = Tween<double>(
+      begin: 0.95,
+      end: 1.0,
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic));
 
-    _opacityAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeIn),
-    );
+    _opacityAnimation = Tween<double>(
+      begin: 0.0,
+      end: 1.0,
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeIn));
 
     _controller.forward();
     _checkSessionAndNavigate();
@@ -47,7 +49,7 @@ class _SplashScreenState extends State<SplashScreen>
     if (user != null) {
       Navigator.of(context).pushReplacement(
         PageRouteBuilder(
-          pageBuilder: (_, __, ___) => McqDashboardScreen(user: user),
+          pageBuilder: (_, __, ___) => StudyHub(user: user),
           transitionsBuilder: (_, animation, __, child) =>
               FadeTransition(opacity: animation, child: child),
           transitionDuration: const Duration(milliseconds: 200),
@@ -129,14 +131,17 @@ class _SplashScreenState extends State<SplashScreen>
 
                     // Website Monochrome Tagline Badge
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 5,
+                      ),
                       decoration: BoxDecoration(
                         color: const Color(0xFFF7F7F7),
                         borderRadius: BorderRadius.circular(20),
                         border: Border.all(color: const Color(0xFFDEDEDE)),
                       ),
                       child: const Text(
-                        'Class 10 Board MCQ Platform',
+                        'Class 10 Board Preparation',
                         style: TextStyle(
                           fontSize: 12,
                           color: Color(0xFF606060),
@@ -153,7 +158,9 @@ class _SplashScreenState extends State<SplashScreen>
                       height: 20,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF111111)),
+                        valueColor: AlwaysStoppedAnimation<Color>(
+                          Color(0xFF111111),
+                        ),
                       ),
                     ),
                   ],

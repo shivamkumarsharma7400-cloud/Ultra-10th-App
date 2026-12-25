@@ -2,17 +2,20 @@ name: ultra_10th_app
 description: "Ultra 10th - Smart learning companion and test platform for Class 10 students"
 publish_to: "none"
 
-version: 1.0.0+1
+version: 1.0.0+2
 
 environment:
-  sdk: ">=3.2.0 <4.0.0"
+  sdk: ">=3.9.0 <4.0.0"
 
 dependencies:
   flutter:
     sdk: flutter
   cupertino_icons: ^1.0.8
   google_fonts: ^6.2.1
-  http: ^1.2.2
+  firebase_core: ^4.3.0
+  firebase_auth: ^6.1.3
+  cloud_firestore: ^6.1.1
+  webview_flutter: ^4.13.0
   shared_preferences: ^2.3.2
   url_launcher: ^6.3.0
   google_sign_in: ^6.2.2
@@ -26,4 +29,3 @@ flutter:
   uses-material-design: true
   assets:
     - assets/images/
-    - assets/icons/

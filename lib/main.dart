@@ -1,10 +1,16 @@
+import 'package:firebase_core/firebase_core.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'screens/splash_screen.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp();
+  FirebaseFirestore.instance.settings = const Settings(
+    persistenceEnabled: false,
+  );
 
   // Pure Black & White system bar overlay (matches website light/ink aesthetic)
   SystemChrome.setSystemUIOverlayStyle(
@@ -25,7 +31,7 @@ class Ultra10thApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Ultra 10th - MCQ Practice',
+      title: 'Ultra 10th',
       debugShowCheckedModeBanner: false,
       themeMode: ThemeMode.light,
       theme: ThemeData(
@@ -35,7 +41,6 @@ class Ultra10thApp extends StatelessWidget {
         colorScheme: const ColorScheme.light(
           brightness: Brightness.light,
           surface: Color(0xFFFFFFFF),
-          background: Color(0xFFF7F7F7),
           primary: Color(0xFF111111),
           onPrimary: Color(0xFFFFFFFF),
           secondary: Color(0xFF222222),

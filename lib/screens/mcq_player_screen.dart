@@ -252,6 +252,10 @@ class _McqPlayerScreenState extends State<McqPlayerScreen> {
     _timer?.cancel();
 
     if (autoSubmit && mounted) {
+      // Close any open palette or confirmation before replacing the test.
+      final route = ModalRoute.of(context);
+      if (route != null) Navigator.of(context).popUntil((r) => r == route);
+      _timeTakenSeconds = widget.test.durationMinutes * 60;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Time up! Test submitted automatically.'),

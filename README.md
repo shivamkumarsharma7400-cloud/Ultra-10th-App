@@ -1,17 +1,15 @@
-# 📱 Ultra 10th - Official Mobile App
+# Ultra 10th for Android
 
-The official mobile app companion for **Ultra 10th** (Class 10 Board Exam Prep platform). Built with Flutter & Material 3, designed for seamless test practice, chapter notes, NCERT solutions, and board exam resources.
+The Android app requires Android 7.0 (API 24) or newer for the selected WebView and URL launcher plugins. It uses the website's Firebase project and Firestore collections. A signed-in student can search notes, videos, slide decks, important questions and sample papers, practise timed MCQs, review explanations, open notices and request account deletion. The guest view shows public catalogues, YouTube and help. Google Drive and YouTube links use in-app previews. Other web links open externally.
 
----
+## Release checklist
 
-## 🚀 Key Highlights
-
-- **Package Name**: `com.ultra10th.app`
-- **Target SDK**: Android 15 (API 35) | Min SDK: Android 5.0 (API 21)
-- **Framework**: Flutter 3 (Material 3 Dark/Light sleek UI)
-- **CI/CD Pipeline**: 100% automated cloud builds via GitHub Actions (no local Flutter SDK required)
-
----
+1. Use Flutter 3.38.9 and Java 17. Run `flutter pub get`, `flutter analyze --no-fatal-infos` and `flutter test`. The Build Ultra 10th App workflow runs these checks before generating the APK and AAB.
+2. For Firebase project `ultra-10th-a5611`, confirm Android package `com.ultra10th.app`, enable Email/Password, Google and Phone providers and allow SMS to India. Register SHA-1 and SHA-256 for the actual release and Play signing certificates, refresh `android/app/google-services.json` and verify its web client ID matches the app's Google sign-in configuration. Use Firebase test numbers first. The website's APITxT secret is not needed. Previously saved REST sessions require one new sign-in.
+3. Verify Firestore rules in staging before publishing. Guests need the public reads for `resources` and `mcq_tests`. Students need profile access and notice reads. The app filters archived notices for display. Keep private drafts separate if they must be inaccessible. Allow only valid pending creates for `deletion_requests` and restrict reading and managing the log to admins. Enforce admin writes and role protection on the server. Registration must never allow a self-assigned admin role.
+4. Phone sign-in uses the Firebase-verified Indian number to find existing website profiles, including legacy OTP accounts. Verify the rules allow a matching mobile lookup and verification timestamp update for that number only. If your rules use strict UID-only reads, migrate those profiles or handle lookup on a trusted backend. Do not grant unrestricted student reads. Admin controls require a matching Firebase UID and `students/{uid}.role == 'admin'`. Use the original email or Google account for administration.
+5. On a test device, verify sign-in, session restoration, logout, guest limits, all five material types, search, timed submit and review, notices and deletion request reference. Use a staging admin to test create, edit, preview, pin, hide, delete, question import and request statuses. Processing a status only changes the log. Follow the separate account removal process for actual data deletion.
+6. Keep Drive files shared with the intended viewers and disable download, print and copy in Drive sharing settings where needed. Verify video playback in Android WebView.
 
 ## 🛠️ GitHub Actions Build & Release Workflow
 
@@ -43,8 +41,8 @@ Go to **Settings** > **Secrets and variables** > **Actions** > **New repository 
 ### Step 3: Automated Builds & Downloads
 
 - Whenever you push code to `main`, GitHub Actions automatically builds:
-  1. **Release APK (`Ultra-10th-v1.0.0-Release-APK`)**: Ready to install directly on phones.
-  2. **Google Play Store AAB (`Ultra-10th-v1.0.0-PlayStore-AAB`)**: Ready to upload directly to Google Play Console.
+  1. **Release APK (`Ultra-10th-v<version>-Release-APK`)**: Ready to install directly on phones.
+  2. **Google Play Store AAB (`Ultra-10th-v<version>-PlayStore-AAB`)**: Ready to upload directly to Google Play Console.
 - You can also run the **Build Ultra 10th App** workflow manually anytime from the **Actions** tab.
 
 ---
