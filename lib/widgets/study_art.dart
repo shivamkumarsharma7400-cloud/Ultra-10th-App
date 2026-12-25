@@ -67,14 +67,14 @@ const studySubjectCards = <StudySubjectMeta>[
 class StudyPosterCard extends StatelessWidget {
   final String category;
   final StudySubjectMeta subject;
-  final double size;
+  final double width;
   final VoidCallback onTap;
 
   const StudyPosterCard({
     super.key,
     required this.category,
     required this.subject,
-    this.size = 132,
+    this.width = 188,
     required this.onTap,
   });
 
@@ -84,19 +84,20 @@ class StudyPosterCard extends StatelessWidget {
     final pastelBg = Color.lerp(subject.base, Colors.white, 0.83)!;
     final topGrad = Color.lerp(subject.base, Colors.white, 0.10)!;
     final fg = isSolid ? Colors.white : subject.shade;
+    final height = width * 0.75; // Exact 4:3 aspect ratio
 
     return SizedBox(
-      width: size,
+      width: width,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(18),
         child: Column(
           children: [
             Container(
-              width: size,
-              height: size,
+              width: width,
+              height: height,
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(18),
                 gradient: isSolid
                     ? LinearGradient(
                         begin: Alignment.topLeft,
@@ -126,10 +127,10 @@ class StudyPosterCard extends StatelessWidget {
                 child: Align(
                   alignment: Alignment.topLeft,
                   child: Padding(
-                    padding: EdgeInsets.all(size * 0.075),
+                    padding: EdgeInsets.all(height * 0.085),
                     child: SizedBox(
-                      width: size * 0.145,
-                      height: size * 0.145,
+                      width: height * 0.16,
+                      height: height * 0.16,
                       child: CustomPaint(
                         painter: _CategoryMarkPainter(
                           category: category,
@@ -147,7 +148,7 @@ class StudyPosterCard extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
-                fontSize: 13.5,
+                fontSize: 14,
                 fontWeight: FontWeight.w700,
                 color: Color(0xFF111111),
                 letterSpacing: -0.2,
@@ -218,16 +219,39 @@ class _CategoryMarkPainter extends CustomPainter {
           1.1,
           Paint()..color = color,
         );
-      case 'slidedeck':
-        canvas.drawRect(const Rect.fromLTWH(3, 4, 18, 12), p);
-        canvas.drawLine(const Offset(12, 16), const Offset(12, 21), p);
-        canvas.drawLine(const Offset(9, 21), const Offset(15, 21), p);
-        final g = Path()
-          ..moveTo(8, 11)
-          ..lineTo(11, 8)
-          ..lineTo(13, 10)
-          ..lineTo(16, 7);
-        canvas.drawPath(g, p);
+      case 'ebooks':
+        final bookLeft = Path()
+          ..moveTo(4, 5)
+          ..arcToPoint(const Offset(6, 3), radius: const Radius.circular(2))
+          ..lineTo(9, 3)
+          ..arcToPoint(const Offset(12, 6), radius: const Radius.circular(3))
+          ..lineTo(12, 20)
+          ..arcToPoint(const Offset(10, 18), radius: const Radius.circular(2))
+          ..lineTo(4, 18)
+          ..close();
+        final bookRight = Path()
+          ..moveTo(20, 5)
+          ..arcToPoint(
+            const Offset(18, 3),
+            radius: const Radius.circular(2),
+            clockwise: false,
+          )
+          ..lineTo(15, 3)
+          ..arcToPoint(
+            const Offset(12, 6),
+            radius: const Radius.circular(3),
+            clockwise: false,
+          )
+          ..lineTo(12, 20)
+          ..arcToPoint(
+            const Offset(14, 18),
+            radius: const Radius.circular(2),
+            clockwise: false,
+          )
+          ..lineTo(20, 18)
+          ..close();
+        canvas.drawPath(bookLeft, p);
+        canvas.drawPath(bookRight, p);
       case 'questions':
         canvas.drawCircle(const Offset(12, 12), 9, p);
         final q = Path()
@@ -309,8 +333,8 @@ class _SubjectArtPainter extends CustomPainter {
         _paintNotes(canvas);
       case 'mcq':
         _paintMcq(canvas);
-      case 'slidedeck':
-        _paintSlideDeck(canvas);
+      case 'ebooks':
+        _paintEBooks(canvas);
       case 'questions':
         _paintQuestions(canvas);
       default:
@@ -470,61 +494,67 @@ class _SubjectArtPainter extends CustomPainter {
     _drawStar(canvas, 32, 120, 5, Colors.white);
   }
 
-  void _paintSlideDeck(Canvas canvas) {
-    final stand = Paint()
-      ..color = subject.shade
-      ..strokeWidth = 3.5
-      ..strokeCap = StrokeCap.round;
-    canvas.drawLine(const Offset(90, 108), const Offset(90, 132), stand);
-    canvas.drawLine(const Offset(68, 134), const Offset(112, 134), stand);
-    canvas.drawLine(const Offset(90, 112), const Offset(72, 134), stand);
-    canvas.drawLine(const Offset(90, 112), const Offset(108, 134), stand);
+  void _paintEBooks(Canvas canvas) {
+    final shadow = RRect.fromRectAndRadius(
+      const Rect.fromLTWH(49, 25, 98, 122),
+      const Radius.circular(14),
+    );
+    canvas.drawRRect(shadow, Paint()..color = subject.shade);
 
+    final tablet = RRect.fromRectAndRadius(
+      const Rect.fromLTWH(44, 20, 98, 122),
+      const Radius.circular(14),
+    );
+    canvas.drawRRect(tablet, Paint()..color = Colors.white);
     canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        const Rect.fromLTWH(28, 29, 128, 84),
-        const Radius.circular(12),
-      ),
-      Paint()..color = subject.shade,
-    );
-    final boardRect = RRect.fromRectAndRadius(
-      const Rect.fromLTWH(24, 24, 128, 84),
-      const Radius.circular(12),
-    );
-    canvas.drawRRect(boardRect, Paint()..color = Colors.white);
-    canvas.drawRRect(
-      RRect.fromRectAndCorners(
-        const Rect.fromLTWH(24, 24, 128, 20),
-        topLeft: const Radius.circular(10),
-        topRight: const Radius.circular(10),
-      ),
-      Paint()..color = subject.shade.withValues(alpha: 0.16),
-    );
-    canvas.drawLine(
-      const Offset(24, 44),
-      const Offset(152, 44),
-      Paint()
-        ..color = subject.shade.withValues(alpha: 0.25)
-        ..strokeWidth = 2.5,
-    );
-    canvas.drawCircle(const Offset(38, 34), 3, Paint()..color = subject.shade);
-    canvas.drawCircle(const Offset(48, 34), 3, Paint()..color = subject.shade);
-    canvas.drawRRect(
-      boardRect,
+      tablet,
       Paint()
         ..color = subject.shade
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2.5,
     );
 
+    final screen = RRect.fromRectAndRadius(
+      const Rect.fromLTWH(58, 34, 70, 86),
+      const Radius.circular(6),
+    );
+    canvas.drawRRect(
+      screen,
+      Paint()..color = subject.shade.withValues(alpha: 0.08),
+    );
+    canvas.drawRRect(
+      screen,
+      Paint()
+        ..color = subject.shade.withValues(alpha: 0.45)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.8,
+    );
+
+    // Bookmark ribbon
+    final ribbon = Path()
+      ..moveTo(110, 34)
+      ..lineTo(110, 56)
+      ..lineTo(117, 51)
+      ..lineTo(124, 56)
+      ..lineTo(124, 34)
+      ..close();
+    canvas.drawPath(ribbon, Paint()..color = subject.shade);
+
+    // Home dot at bottom of e-reader
+    canvas.drawCircle(
+      const Offset(93, 131),
+      4,
+      Paint()..color = subject.shade,
+    );
+
     canvas.save();
-    canvas.translate(88, 77);
-    canvas.scale(0.46);
+    canvas.translate(93, 78);
+    canvas.scale(0.54);
     _drawEmblem(canvas, subject.shade);
     canvas.restore();
 
-    _drawStar(canvas, 158, 24, 7, subject.shade);
-    _drawStar(canvas, 20, 122, 6, subject.shade);
+    _drawStar(canvas, 158, 28, 8, subject.shade);
+    _drawStar(canvas, 24, 118, 6, subject.shade);
   }
 
   void _paintQuestions(Canvas canvas) {

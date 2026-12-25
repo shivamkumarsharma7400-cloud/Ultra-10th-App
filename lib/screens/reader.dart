@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import '../models/catalog.dart';
@@ -9,8 +10,40 @@ void feedbackMessage(BuildContext context, String text) {
     ..showSnackBar(SnackBar(content: Text(text)));
 }
 
+/// Shows a clean B&W circular loader for at least 1.5 seconds before pushing a new page.
+Future<T?> pushWithLoader<T>(
+  BuildContext context,
+  WidgetBuilder builder, {
+  Duration minDuration = const Duration(milliseconds: 1500),
+}) async {
+  showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    barrierColor: const Color(0xD9FFFFFF),
+    builder: (_) => const PopScope(
+      canPop: false,
+      child: Center(
+        child: SizedBox(
+          width: 44,
+          height: 44,
+          child: CircularProgressIndicator(
+            strokeWidth: 3.5,
+            color: Color(0xFF111111),
+            backgroundColor: Color(0xFFE5E5E5),
+          ),
+        ),
+      ),
+    ),
+  );
+  await Future<void>.delayed(minDuration);
+  if (!context.mounted) return null;
+  Navigator.of(context, rootNavigator: true).pop();
+  if (!context.mounted) return null;
+  return Navigator.of(context).push<T>(MaterialPageRoute(builder: builder));
+}
+
 Future<void> openLink(BuildContext context, String value) async {
-  final uri = value == 'mailto:ultra10th@gmail.com'
+  final uri = value == 'mailto:ultratenth@gmail.com'
       ? Uri.parse(value)
       : webLink(value);
   try {
@@ -24,7 +57,7 @@ Future<void> openLink(BuildContext context, String value) async {
   if (context.mounted) {
     feedbackMessage(
       context,
-      'Could not open this link. Check the address or contact ultra10th@gmail.com.',
+      'Could not open this link. Check the address or contact ultratenth@gmail.com.',
     );
   }
 }
@@ -36,11 +69,9 @@ void preview(BuildContext context, Data item) {
     openLink(context, link);
     return;
   }
-  Navigator.push(
+  pushWithLoader(
     context,
-    MaterialPageRoute(
-      builder: (_) => Reader(title: item['title'], uri: uri, original: link),
-    ),
+    (_) => Reader(title: item['title'] ?? 'Viewer', uri: uri, original: link),
   );
 }
 
@@ -66,8 +97,17 @@ class _ReaderState extends State<Reader> {
   @override
   void initState() {
     super.initState();
+    if (video) {
+      fullscreen = true;
+      SystemChrome.setPreferredOrientations(const [
+        DeviceOrientation.landscapeLeft,
+        DeviceOrientation.landscapeRight,
+      ]);
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    }
     controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..setBackgroundColor(video ? Colors.black : Colors.white)
       ..setNavigationDelegate(
         NavigationDelegate(
           onNavigationRequest: (request) {
@@ -81,6 +121,8 @@ class _ReaderState extends State<Reader> {
                   widget.uri.host,
                   'drive.google.com',
                   'docs.google.com',
+                  'www.youtube.com',
+                  'youtube.com',
                 ].contains(next.host)) {
               return NavigationDecision.navigate;
             }
@@ -99,14 +141,36 @@ class _ReaderState extends State<Reader> {
     load();
   }
 
+  @override
+  void dispose() {
+    if (video) {
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+      SystemChrome.setPreferredOrientations(const [
+        DeviceOrientation.portraitUp,
+      ]);
+    }
+    super.dispose();
+  }
+
   void load() {
     setState(() {
       progress = 0;
       failed = false;
     });
     if (video) {
+      final embedUrl = widget.uri.replace(
+        queryParameters: {
+          ...widget.uri.queryParameters,
+          'autoplay': '1',
+          'controls': '1',
+          'fs': '1',
+          'rel': '0',
+          'modestbranding': '1',
+          'playsinline': '1',
+        },
+      );
       controller.loadHtmlString(
-        '<meta name="viewport" content="width=device-width"><style>body{margin:0;background:black}iframe{width:100%;height:100%;border:0}</style><iframe allowfullscreen allow="autoplay; encrypted-media" src="${widget.uri}"></iframe>',
+        '<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no"><style>html,body{margin:0;padding:0;width:100%;height:100%;background:#000;overflow:hidden}iframe{position:fixed;inset:0;width:100%;height:100%;border:0}</style></head><body><iframe allowfullscreen allow="autoplay; encrypted-media; fullscreen; picture-in-picture" src="$embedUrl"></iframe></body></html>',
         baseUrl: 'https://ultra10th.in/',
       );
     } else {
@@ -116,17 +180,12 @@ class _ReaderState extends State<Reader> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
+    backgroundColor: video ? Colors.black : Colors.white,
     appBar: fullscreen
         ? null
         : AppBar(
             title: Text(widget.title, style: const TextStyle(fontSize: 16)),
             actions: [
-              if (video)
-                IconButton(
-                  tooltip: 'Open in YouTube',
-                  icon: const Icon(Icons.open_in_new),
-                  onPressed: () => openLink(context, widget.original),
-                ),
               IconButton(
                 tooltip: 'Reload',
                 onPressed: load,
@@ -140,6 +199,10 @@ class _ReaderState extends State<Reader> {
             ],
           ),
     body: SafeArea(
+      top: !video,
+      bottom: !video,
+      left: false,
+      right: false,
       child: Stack(
         children: [
           if (!failed)
@@ -149,8 +212,9 @@ class _ReaderState extends State<Reader> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text(
+                  Text(
                     'Preview unavailable. Check access and connection.',
+                    style: TextStyle(color: video ? Colors.white : Colors.black),
                   ),
                   TextButton(onPressed: load, child: const Text('Try again')),
                 ],
@@ -159,14 +223,22 @@ class _ReaderState extends State<Reader> {
           if (progress < 100 && !failed)
             LinearProgressIndicator(
               value: progress == 0 ? null : progress / 100,
+              color: video ? Colors.white : const Color(0xFF111111),
+              backgroundColor: video ? Colors.white24 : const Color(0xFFE5E5E5),
             ),
           if (fullscreen)
             Positioned(
-              top: 6,
-              right: 6,
-              child: IconButton.filled(
-                onPressed: () => setState(() => fullscreen = false),
-                icon: const Icon(Icons.fullscreen_exit),
+              top: 10,
+              left: 10,
+              child: Material(
+                color: Colors.black54,
+                shape: const CircleBorder(),
+                child: IconButton(
+                  tooltip: 'Back',
+                  color: Colors.white,
+                  onPressed: () => Navigator.of(context).pop(),
+                  icon: const Icon(Icons.arrow_back_rounded),
+                ),
               ),
             ),
         ],

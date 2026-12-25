@@ -9,10 +9,12 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.Rect
+import android.graphics.RectF
 import android.view.View
 import android.widget.RemoteViews
 import java.util.Calendar
@@ -77,6 +79,54 @@ class Ultra10thWidgetProvider : AppWidgetProvider() {
             }
         }
 
+        /**
+         * Renders the exact semi-circular rounded progress arc gauge matching the reference image.
+         */
+        private fun createArcGaugeBitmap(daysRemaining: Int?): Bitmap {
+            val width = 324
+            val height = 282
+            val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bitmap)
+
+            val strokeWidth = 30f
+            val pad = strokeWidth / 2f + 16f
+            val diameter = minOf(width, height) - pad * 2f + 12f
+            val cx = width / 2f
+            val cy = height / 2f + 22f
+            val radius = diameter / 2f
+            val oval = RectF(cx - radius, cy - radius, cx + radius, cy + radius)
+
+            val startAngle = 148f
+            val totalSweep = 244f
+
+            val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.parseColor("#ECECEE")
+                style = Paint.Style.STROKE
+                this.strokeWidth = strokeWidth
+                strokeCap = Paint.Cap.ROUND
+            }
+            canvas.drawArc(oval, startAngle, totalSweep, false, trackPaint)
+
+            val progress = when {
+                daysRemaining == null -> 0.25f
+                daysRemaining <= 0 -> 1.0f
+                else -> {
+                    val elapsedFraction = 1f - (daysRemaining.coerceIn(0, 365) / 365f)
+                    elapsedFraction.coerceIn(0.18f, 0.96f)
+                }
+            }
+
+            val progressPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.parseColor("#1E1E24")
+                style = Paint.Style.STROKE
+                this.strokeWidth = strokeWidth
+                strokeCap = Paint.Cap.ROUND
+            }
+            canvas.drawArc(oval, startAngle, totalSweep * progress, false, progressPaint)
+
+            return bitmap
+        }
+
         private fun calculateDaysRemaining(examDate: String?): Int? {
             if (examDate.isNullOrBlank()) return null
             val parts = examDate.trim().split("-")
@@ -135,12 +185,14 @@ class Ultra10thWidgetProvider : AppWidgetProvider() {
                 views.setViewVisibility(R.id.widget_notice_body, View.VISIBLE)
             }
 
-            // Countdown circle (white bold monospace on solid black circle)
+            // Semi-circular countdown arc gauge
             val days = calculateDaysRemaining(examDate)
+            views.setImageViewBitmap(R.id.widget_arc_gauge, createArcGaugeBitmap(days))
+
             when {
                 days == null -> {
                     views.setTextViewText(R.id.widget_days_count, "--")
-                    views.setTextViewText(R.id.widget_days_label, "Remaining Day")
+                    views.setTextViewText(R.id.widget_days_label, "Days Left")
                 }
                 days <= 0 -> {
                     views.setTextViewText(R.id.widget_days_count, "0")
@@ -153,7 +205,7 @@ class Ultra10thWidgetProvider : AppWidgetProvider() {
                     views.setTextViewText(R.id.widget_days_count, days.toString())
                     views.setTextViewText(
                         R.id.widget_days_label,
-                        if (days == 1) "Remaining Day" else "Remaining Days"
+                        if (days == 1) "Day Left" else "Days Left"
                     )
                 }
             }

@@ -175,7 +175,12 @@ class _StudyHubState extends State<StudyHub> {
     }
   }
 
-  void _openCategory(String section, {String category = '', String subject = '', String? title}) {
+  void _openCategory(
+    String section, {
+    String category = '',
+    String subject = '',
+    String? title,
+  }) {
     final label = title ??
         (section == tests
             ? (subject.isEmpty ? 'MCQ Tests' : '$subject MCQ Tests')
@@ -184,29 +189,28 @@ class _StudyHubState extends State<StudyHub> {
                   : (subject.isEmpty
                         ? (resourceTypes[category] ?? 'Resources')
                         : '$subject ${resourceTypes[category] ?? ''}')));
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => Scaffold(
-          backgroundColor: _bg,
-          appBar: AppBar(
-            backgroundColor: _surface,
-            foregroundColor: _ink,
-            title: Text(
-              label.trim(),
-              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
-            ),
-            bottom: const PreferredSize(
-              preferredSize: Size.fromHeight(1),
-              child: Divider(height: 1, thickness: 1, color: _line),
-            ),
+    pushWithLoader(
+      context,
+      (_) => Scaffold(
+        backgroundColor: _bg,
+        appBar: AppBar(
+          backgroundColor: _surface,
+          foregroundColor: _ink,
+          title: Text(
+            label.trim(),
+            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
           ),
-          body: Catalog(
-            section: section,
-            onLogin: widget.user == null ? login : null,
-            initialCategory: category,
-            initialSubject: subject,
-            standaloneScreen: true,
+          bottom: const PreferredSize(
+            preferredSize: Size.fromHeight(1),
+            child: Divider(height: 1, thickness: 1, color: _line),
           ),
+        ),
+        body: Catalog(
+          section: section,
+          onLogin: widget.user == null ? login : null,
+          initialCategory: category,
+          initialSubject: subject,
+          standaloneScreen: true,
         ),
       ),
     );
@@ -299,48 +303,65 @@ class _StudyHubState extends State<StudyHub> {
         onOpenAdmin: user?.isAdmin == true
             ? () {
                 Navigator.pop(context);
-                Navigator.push(
+                pushWithLoader(
                   context,
-                  MaterialPageRoute(builder: (_) => AdminPanel(uid: user!.uid)),
+                  (_) => AdminPanel(uid: user!.uid),
                 );
               }
             : null,
         onLogout: logout,
         onLogin: login,
       ),
-      body: IndexedStack(
-        index: safeIndex,
+      body: Stack(
         children: [
-          for (final tab in tabsForUser)
-            if (tab == 'home')
-              _HomeDashboard(
-                user: user,
-                onLogin: user == null ? login : null,
-                onOpenCategory: _openCategory,
-              )
-            else if (tab == 'account')
-              Account(user: user, onLogout: logout, onLogin: login)
-            else
-              Catalog(section: tab, onLogin: user == null ? login : null),
+          IndexedStack(
+            index: safeIndex,
+            children: [
+              for (final tab in tabsForUser)
+                if (tab == 'home')
+                  _HomeDashboard(
+                    user: user,
+                    onLogin: user == null ? login : null,
+                    onOpenCategory: _openCategory,
+                  )
+                else if (tab == tests)
+                  _McqSubjectListScreen(
+                    onOpenSubject: (subject) => _openCategory(
+                      tests,
+                      subject: subject.name,
+                      title: '${subject.name} MCQ Tests',
+                    ),
+                  )
+                else if (tab == 'account')
+                  Account(user: user, onLogout: logout, onLogin: login)
+                else
+                  Catalog(section: tab, onLogin: user == null ? login : null),
+            ],
+          ),
+          Positioned(
+            left: 14,
+            right: 14,
+            bottom: 12,
+            child: _FloatingPillNav(
+              selectedIndex: safeIndex,
+              hasNotices: hasNotices,
+              isGuest: user == null,
+              onSelected: _switchTab,
+            ),
+          ),
         ],
-      ),
-      bottomNavigationBar: _BWBottomNav(
-        selectedIndex: safeIndex,
-        hasNotices: hasNotices,
-        isGuest: user == null,
-        onSelected: _switchTab,
       ),
     );
   }
 }
 
-class _BWBottomNav extends StatelessWidget {
+class _FloatingPillNav extends StatelessWidget {
   final int selectedIndex;
   final bool hasNotices;
   final bool isGuest;
   final ValueChanged<int> onSelected;
 
-  const _BWBottomNav({
+  const _FloatingPillNav({
     required this.selectedIndex,
     required this.hasNotices,
     required this.isGuest,
@@ -353,7 +374,7 @@ class _BWBottomNav extends StatelessWidget {
       const _NavItem(Icons.home_outlined, Icons.home_rounded, 'Home'),
       const _NavItem(Icons.quiz_outlined, Icons.quiz_rounded, 'MCQ'),
       if (hasNotices)
-        const _NavItem(Icons.campaign_outlined, Icons.campaign_rounded, 'Notice'),
+        const _NavItem(Icons.campaign_outlined, Icons.campaign_rounded, 'Notices'),
       _NavItem(
         Icons.person_outline_rounded,
         Icons.person_rounded,
@@ -361,27 +382,34 @@ class _BWBottomNav extends StatelessWidget {
       ),
     ];
 
-    return Container(
-      decoration: const BoxDecoration(
-        color: _surface,
-        border: Border(top: BorderSide(color: _line, width: 1)),
-      ),
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-          child: Row(
-            children: [
-              for (int i = 0; i < items.length; i++)
-                Expanded(
-                  child: _NavButton(
-                    item: items[i],
-                    active: i == selectedIndex,
-                    onTap: () => onSelected(i),
-                  ),
+    return SafeArea(
+      top: false,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+        decoration: BoxDecoration(
+          color: const Color(0xFF0D0D0D),
+          borderRadius: BorderRadius.circular(999),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.25),
+              blurRadius: 22,
+              offset: const Offset(0, 10),
+            ),
+          ],
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            for (int i = 0; i < items.length; i++)
+              Expanded(
+                flex: i == selectedIndex ? 2 : 1,
+                child: _PillNavButton(
+                  item: items[i],
+                  active: i == selectedIndex,
+                  onTap: () => onSelected(i),
                 ),
-            ],
-          ),
+              ),
+          ],
         ),
       ),
     );
@@ -395,12 +423,12 @@ class _NavItem {
   const _NavItem(this.icon, this.activeIcon, this.label);
 }
 
-class _NavButton extends StatelessWidget {
+class _PillNavButton extends StatelessWidget {
   final _NavItem item;
   final bool active;
   final VoidCallback onTap;
 
-  const _NavButton({
+  const _PillNavButton({
     required this.item,
     required this.active,
     required this.onTap,
@@ -412,39 +440,225 @@ class _NavButton extends StatelessWidget {
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(999),
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOutCubic,
+          height: 46,
+          padding: EdgeInsets.symmetric(horizontal: active ? 14 : 6),
           decoration: BoxDecoration(
-            color: active ? _ink : Colors.transparent,
-            borderRadius: BorderRadius.circular(18),
+            color: active ? const Color(0xFF262626) : Colors.transparent,
+            borderRadius: BorderRadius.circular(999),
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Icon(
                 active ? item.activeIcon : item.icon,
-                size: 22,
-                color: active ? _surface : _muted,
+                size: 21,
+                color: active ? Colors.white : Colors.white70,
               ),
-              const SizedBox(height: 3),
-              Text(
-                item.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: active ? FontWeight.w700 : FontWeight.w600,
-                  color: active ? _surface : _muted,
+              if (active) ...[
+                const SizedBox(width: 7),
+                Flexible(
+                  child: Text(
+                    item.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                    ),
+                  ),
                 ),
-              ),
+              ],
             ],
           ),
         ),
       ),
     );
   }
+}
+
+class _McqSubjectListScreen extends StatelessWidget {
+  final ValueChanged<StudySubjectMeta> onOpenSubject;
+
+  const _McqSubjectListScreen({required this.onOpenSubject});
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<QuerySnapshot<Data>>(
+      stream: FirebaseFirestore.instance.collection(tests).snapshots(),
+      builder: (context, snap) {
+        final docs = snap.data?.docs ?? [];
+        return ListView(
+          key: const PageStorageKey('mcq_subject_list'),
+          padding: const EdgeInsets.fromLTRB(16, 18, 16, 98),
+          children: [
+            const Text(
+              'MCQ Tests',
+              style: TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.5,
+                color: _ink,
+              ),
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              'Select a subject to view chapter tests',
+              style: TextStyle(fontSize: 13.5, color: _muted),
+            ),
+            const SizedBox(height: 16),
+            for (final subj in studySubjectCards) ...[
+              _McqSubjectTile(
+                subject: subj,
+                count: docs.where((d) => d.data()['subject'] == subj.name).length,
+                onTap: () => onOpenSubject(subj),
+              ),
+              const SizedBox(height: 12),
+            ],
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _McqSubjectTile extends StatelessWidget {
+  final StudySubjectMeta subject;
+  final int count;
+  final VoidCallback onTap;
+
+  const _McqSubjectTile({
+    required this.subject,
+    required this.count,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final topGrad = Color.lerp(subject.base, Colors.white, 0.08)!;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: Container(
+          height: 86,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [topGrad, subject.base, subject.shade],
+            ),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: CustomPaint(
+            painter: _GridOverlayPainter(color: Colors.white.withValues(alpha: 0.14)),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(
+                children: [
+                  Container(
+                    width: 56,
+                    height: 56,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.22),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    alignment: Alignment.center,
+                    child: _SubjectGlyph(symbol: subject.symbol),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          subject.name,
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
+                            letterSpacing: -0.3,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '$count ${count == 1 ? 'chapter test' : 'chapter tests'}',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.white.withValues(alpha: 0.88),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Icon(
+                    Icons.chevron_right_rounded,
+                    size: 26,
+                    color: Colors.white,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SubjectGlyph extends StatelessWidget {
+  final String symbol;
+  const _SubjectGlyph({required this.symbol});
+
+  @override
+  Widget build(BuildContext context) {
+    if (symbol == 'atom') {
+      return const Icon(Icons.science_outlined, color: Colors.white, size: 30);
+    }
+    if (symbol == 'globe') {
+      return const Icon(Icons.public_rounded, color: Colors.white, size: 30);
+    }
+    return Text(
+      symbol,
+      style: TextStyle(
+        color: Colors.white,
+        fontSize: symbol == 'Aa' ? 24 : 28,
+        fontWeight: FontWeight.w900,
+        height: 1,
+      ),
+    );
+  }
+}
+
+class _GridOverlayPainter extends CustomPainter {
+  final Color color;
+  _GridOverlayPainter({required this.color});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()
+      ..color = color
+      ..strokeWidth = 1;
+    const step = 24.0;
+    for (double x = step; x < size.width; x += step) {
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), p);
+    }
+    for (double y = step; y < size.height; y += step) {
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _GridOverlayPainter oldDelegate) =>
+      oldDelegate.color != color;
 }
 
 class _AppMenuDrawer extends StatelessWidget {
@@ -539,10 +753,10 @@ class _AppMenuDrawer extends StatelessWidget {
                     onTap: () => onSelectTab(tests),
                   ),
                   _DrawerTile(
-                    icon: Icons.slideshow_outlined,
-                    label: 'Slide Decks',
+                    icon: Icons.auto_stories_outlined,
+                    label: 'E-Books',
                     onTap: () =>
-                        onOpenCategory(resources, 'slidedeck', 'Slide Decks'),
+                        onOpenCategory(resources, 'ebooks', 'E-Books'),
                   ),
                   _DrawerTile(
                     icon: Icons.help_outline_rounded,
@@ -706,10 +920,10 @@ const _shelves = <_ShelfConfig>[
     artType: 'mcq',
   ),
   _ShelfConfig(
-    title: 'Slide Decks',
+    title: 'E-Books',
     section: resources,
-    category: 'slidedeck',
-    artType: 'slidedeck',
+    category: 'ebooks',
+    artType: 'ebooks',
   ),
   _ShelfConfig(
     title: 'Important Questions',
@@ -769,9 +983,8 @@ class _HomeDashboardState extends State<_HomeDashboard> {
     return ListView(
       key: const PageStorageKey('home_dashboard'),
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 98),
       children: [
-        // Greeting (Matches Sketch 1: "Hello, Name")
         RichText(
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
@@ -794,8 +1007,6 @@ class _HomeDashboardState extends State<_HomeDashboard> {
           ),
         ),
         const SizedBox(height: 14),
-
-        // Full-width Banner (Matches Sketch 1)
         Container(
           decoration: BoxDecoration(
             color: _surface,
@@ -810,8 +1021,6 @@ class _HomeDashboardState extends State<_HomeDashboard> {
           ),
         ),
         const SizedBox(height: 18),
-
-        // Explore + Search Row (Matches Sketch 1)
         Row(
           children: [
             const Text(
@@ -869,7 +1078,6 @@ class _HomeDashboardState extends State<_HomeDashboard> {
           ],
         ),
         const SizedBox(height: 18),
-
         if (searching)
           _LiveSearchResults(
             query: _query,
@@ -893,7 +1101,7 @@ class _HomeDashboardState extends State<_HomeDashboard> {
                 title: '${subject.shortLabel} ${shelf.title}',
               ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 22),
           ],
       ],
     );
@@ -1106,19 +1314,20 @@ class _CategoryShelf extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final screenW = MediaQuery.sizeOf(context).width;
-    // Bigger cards matching website mobile rail (~2.5 cards visible across screen)
-    final cardSize = ((screenW - 32 - 22) / 2.55).clamp(124.0, 152.0);
+    // 1.5x bigger cards with 4:3 aspect ratio (~1.75 cards visible across mobile)
+    final cardWidth = ((screenW - 32 - 14) / 1.78).clamp(182.0, 232.0);
+    final cardHeight = cardWidth * 0.75;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Row header matching Sketch 1: "Videos" ... ">"
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
               shelf.title,
               style: const TextStyle(
-                fontSize: 19,
+                fontSize: 20,
                 fontWeight: FontWeight.w800,
                 letterSpacing: -0.4,
                 color: _ink,
@@ -1150,7 +1359,7 @@ class _CategoryShelf extends StatelessWidget {
         ),
         const SizedBox(height: 11),
         SizedBox(
-          height: cardSize + 30,
+          height: cardHeight + 30,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             itemCount: studySubjectCards.length,
@@ -1160,7 +1369,7 @@ class _CategoryShelf extends StatelessWidget {
               return StudyPosterCard(
                 category: shelf.artType,
                 subject: subj,
-                size: cardSize,
+                width: cardWidth,
                 onTap: () => onTapSubject(subj),
               );
             },
@@ -1169,6 +1378,44 @@ class _CategoryShelf extends StatelessWidget {
       ],
     );
   }
+}
+
+class _VideoThumbnail extends StatelessWidget {
+  final String? link;
+  const _VideoThumbnail({required this.link});
+
+  @override
+  Widget build(BuildContext context) {
+    final thumbUrl = link != null ? youtubeThumbnailUrl(link!) : null;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(10),
+      child: SizedBox(
+        width: 112,
+        height: 63, // Exact 16:9 ratio
+        child: thumbUrl == null
+            ? _fallback()
+            : Image.network(
+                thumbUrl,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => _fallback(),
+                loadingBuilder: (context, child, progress) =>
+                    progress == null ? child : _fallback(loading: true),
+              ),
+      ),
+    );
+  }
+
+  Widget _fallback({bool loading = false}) => Container(
+        color: const Color(0xFFF0F0F0),
+        alignment: Alignment.center,
+        child: loading
+            ? const SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(strokeWidth: 2, color: _ink),
+              )
+            : const Icon(Icons.play_circle_outline_rounded, size: 28, color: _ink),
+      );
 }
 
 class Catalog extends StatefulWidget {
@@ -1294,7 +1541,7 @@ class _CatalogState extends State<Catalog> {
         return ListView.builder(
           key: PageStorageKey('$section-$category-$subject'),
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 86),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 98),
           itemCount: visible.isEmpty ? 2 : visible.length + 1,
           itemBuilder: (context, i) {
             if (i == 0) {
@@ -1442,6 +1689,7 @@ class _CatalogState extends State<Catalog> {
               return AdminRecord(doc: doc, requestsTab: section == requests);
             }
             final data = doc.data();
+            final isVideo = section == resources && data['category'] == 'videos';
             final meta = <String>[
               if (data['isPinned'] == true) 'Pinned',
               if (data['isActive'] == false) 'Hidden',
@@ -1470,9 +1718,13 @@ class _CatalogState extends State<Catalog> {
               child: InkWell(
                 onTap: () => open(doc),
                 child: Padding(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(14),
                   child: Row(
                     children: [
+                      if (isVideo) ...[
+                        _VideoThumbnail(link: data['link'] as String?),
+                        const SizedBox(width: 12),
+                      ],
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1486,25 +1738,27 @@ class _CatalogState extends State<Catalog> {
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
-                            const SizedBox(height: 5),
+                            const SizedBox(height: 4),
                             Text(
                               data['title'] ?? '',
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                 fontWeight: FontWeight.w700,
-                                fontSize: 15.5,
+                                fontSize: 15,
                                 color: _ink,
                               ),
                             ),
                             if (details.isNotEmpty)
                               Padding(
-                                padding: const EdgeInsets.only(top: 5),
+                                padding: const EdgeInsets.only(top: 4),
                                 child: Text(
                                   details,
-                                  maxLines: 3,
+                                  maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
                                     color: _muted,
-                                    fontSize: 13,
+                                    fontSize: 12.5,
                                   ),
                                 ),
                               ),

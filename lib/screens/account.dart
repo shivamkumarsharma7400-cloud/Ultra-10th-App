@@ -88,7 +88,7 @@ class Account extends StatelessWidget {
         'How do I create an account?':
             'Select Sign up on the sign-in screen and register with your email or phone. You can also continue with Google.',
         'Missing a chapter or found a mistake?':
-            'Email ultra10th@gmail.com with the subject and chapter.',
+            'Email ultratenth@gmail.com with the subject and chapter.',
       }.entries)
         ExpansionTile(
           title: Text(faq.key),
@@ -99,8 +99,8 @@ class Account extends StatelessWidget {
       ListTile(
         leading: const Icon(Icons.mail_outline),
         title: const Text('Contact support'),
-        subtitle: const Text('ultra10th@gmail.com'),
-        onTap: () => openLink(context, 'mailto:ultra10th@gmail.com'),
+        subtitle: const Text('ultratenth@gmail.com'),
+        onTap: () => openLink(context, 'mailto:ultratenth@gmail.com'),
       ),
       ListTile(
         leading: const Icon(Icons.policy_outlined),
@@ -186,7 +186,7 @@ class _DeletionFormState extends State<DeletionForm> {
       if (mounted) {
         feedbackMessage(
           context,
-          'Request failed. Please contact ultra10th@gmail.com.',
+          'Request failed. Please contact ultratenth@gmail.com.',
         );
       }
     } finally {
@@ -204,7 +204,7 @@ class _DeletionFormState extends State<DeletionForm> {
               const Icon(Icons.check_circle_outline, size: 52),
               const SizedBox(height: 20),
               SelectableText(
-                'Request submitted · $receipt\n\nYour request is pending review. Save this reference to contact ultra10th@gmail.com for help or cancellation.',
+                'Request submitted · $receipt\n\nYour request is pending review. Save this reference to contact ultratenth@gmail.com for help or cancellation.',
               ),
             ]
           : [

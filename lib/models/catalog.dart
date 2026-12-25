@@ -24,7 +24,7 @@ const subjects = [
 const resourceTypes = {
   'notes': 'Notes',
   'videos': 'Videos',
-  'slidedeck': 'Slide decks',
+  'ebooks': 'E-Books',
   'questions': 'Important questions',
   'samplepaper': 'Sample papers',
 };
@@ -44,7 +44,10 @@ bool matchesItem(
   String query = '',
   bool manage = false,
 }) {
-  if (section == resources && item['category'] == 'mcq') return false;
+  if (section == resources &&
+      (item['category'] == 'mcq' || item['category'] == 'slidedeck')) {
+    return false;
+  }
   if (section == notices && !manage && item['isActive'] == false) return false;
   if (category.isNotEmpty && item['category'] != category) return false;
   if (subject.isNotEmpty && item['subject'] != subject) return false;
@@ -108,13 +111,8 @@ Uri? previewLink(String value) {
     'youtu.be',
     'www.youtube-nocookie.com',
   ].contains(host)) {
-    final video = host == 'youtu.be' && parts.isNotEmpty
-        ? parts.first
-        : parts.length >= 2 &&
-              ['embed', 'shorts', 'live', 'v'].contains(parts.first)
-        ? parts[1]
-        : uri.queryParameters['v'];
-    if (video != null && RegExp(r'^[\w-]{11}$').hasMatch(video)) {
+    final video = youtubeVideoId(value);
+    if (video != null) {
       return Uri.https('www.youtube-nocookie.com', '/embed/$video', {
         'rel': '0',
         'playsinline': '1',
@@ -122,4 +120,34 @@ Uri? previewLink(String value) {
     }
   }
   return null;
+}
+
+String? youtubeVideoId(String value) {
+  final uri = webLink(value);
+  if (uri == null) return null;
+  final host = uri.host;
+  final parts = uri.pathSegments;
+  if (![
+    'youtube.com',
+    'm.youtube.com',
+    'www.youtube.com',
+    'youtu.be',
+    'www.youtube-nocookie.com',
+  ].contains(host)) {
+    return null;
+  }
+  final video = host == 'youtu.be' && parts.isNotEmpty
+      ? parts.first
+      : parts.length >= 2 && ['embed', 'shorts', 'live', 'v'].contains(parts.first)
+      ? parts[1]
+      : uri.queryParameters['v'];
+  if (video != null && RegExp(r'^[\w-]{11}$').hasMatch(video)) {
+    return video;
+  }
+  return null;
+}
+
+String? youtubeThumbnailUrl(String value) {
+  final id = youtubeVideoId(value);
+  return id == null ? null : 'https://i.ytimg.com/vi/$id/hqdefault.jpg';
 }
