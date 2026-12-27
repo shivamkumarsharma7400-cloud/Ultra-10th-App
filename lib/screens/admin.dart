@@ -114,23 +114,22 @@ Future<void> changeRecord(
     if (deleting) {
       await doc.reference.delete();
     } else {
-      await doc.reference.update({
-        if (action == 'pin')
-          'isPinned': data['isPinned'] != true
-        else if (action == 'active')
-          'isActive': data['isActive'] == false
-        else if (action == 'toggle_publish') ...{
-          'status':
-              (data['status'] == 'pending' || data['published'] == false)
-              ? 'published'
-              : 'pending',
-          'published':
-              (data['status'] == 'pending' || data['published'] == false),
-        }
-        else
-          'status': action,
+      final updates = <String, dynamic>{
         'updatedAt': FieldValue.serverTimestamp(),
-      });
+      };
+      if (action == 'pin') {
+        updates['isPinned'] = data['isPinned'] != true;
+      } else if (action == 'active') {
+        updates['isActive'] = data['isActive'] == false;
+      } else if (action == 'toggle_publish') {
+        final nextPublished =
+            data['status'] == 'pending' || data['published'] == false;
+        updates['status'] = nextPublished ? 'published' : 'pending';
+        updates['published'] = nextPublished;
+      } else {
+        updates['status'] = action;
+      }
+      await doc.reference.update(updates);
     }
   } catch (_) {
     if (context.mounted) {

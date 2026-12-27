@@ -2057,7 +2057,7 @@ class _ImportantQuestionsReaderScreenState
                         qText,
                         style: const TextStyle(
                           fontSize: 15,
-                          fontWeight: 700,
+                          fontWeight: FontWeight.w700,
                           color: _ink,
                           height: 1.45,
                         ),
