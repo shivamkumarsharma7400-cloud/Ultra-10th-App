@@ -27,7 +27,6 @@ const resourceTypes = {
   'notes': 'Notes',
   'videos': 'Videos',
   'ebooks': 'E-Books',
-  'questions': 'Important questions',
   'samplepaper': 'Sample papers',
 };
 const samplePaperYears = [
