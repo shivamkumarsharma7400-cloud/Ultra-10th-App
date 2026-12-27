@@ -1,8 +1,7 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:webview_flutter/webview_flutter.dart';
+import 'package:flutter_math_fork/flutter_math.dart';
 
-class MathText extends StatefulWidget {
+class MathText extends StatelessWidget {
   final String text;
   final TextStyle? style;
   final String subject;
@@ -27,189 +26,146 @@ class MathText extends StatefulWidget {
         text.contains('**');
   }
 
-  @override
-  State<MathText> createState() => _MathTextState();
-}
-
-class _MathTextState extends State<MathText> {
-  WebViewController? _controller;
-  double _height = 36;
-
-  @override
-  void initState() {
-    super.initState();
-    if (MathText.needsRichRender(widget.text)) {
-      _initWebView();
-    }
-  }
-
-  @override
-  void didUpdateWidget(covariant MathText oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.text != widget.text ||
-        oldWidget.style?.fontSize != widget.style?.fontSize ||
-        oldWidget.style?.fontWeight != widget.style?.fontWeight ||
-        oldWidget.backgroundColor != widget.backgroundColor) {
-      if (MathText.needsRichRender(widget.text)) {
-        if (_controller == null) {
-          _initWebView();
-        } else {
-          _loadContent();
-        }
-      } else {
-        _controller = null;
-      }
-    }
-  }
-
-  void _initWebView() {
-    _controller = WebViewController()
-      ..setJavaScriptMode(JavaScriptMode.unrestricted)
-      ..setBackgroundColor(widget.backgroundColor)
-      ..addJavaScriptChannel(
-        'SizeChannel',
-        onMessageReceived: (msg) {
-          final h = double.tryParse(msg.message);
-          if (h != null && h > 0 && mounted && (h - _height).abs() > 1) {
-            setState(() => _height = h + 2);
-          }
-        },
-      );
-    _loadContent();
-  }
-
-  void _loadContent() {
-    _controller?.setBackgroundColor(widget.backgroundColor);
-    _controller?.loadHtmlString(_buildHtml());
-  }
-
-  String _buildHtml() {
-    final fontSize = widget.style?.fontSize ?? 14.5;
-    final fontWeight =
-        (widget.style?.fontWeight?.value ?? 400) >= 600 ? 700 : 400;
-    final colorHex =
-        '#${(widget.style?.color ?? const Color(0xFF111111)).toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}';
-    final bgHex =
-        '#${widget.backgroundColor.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}';
-    final payload = jsonEncode({
-      'text': widget.text,
-      'subject': widget.subject,
-      'chapter': widget.chapter,
-    });
-
-    return '''<!DOCTYPE html>
-<html lang="hi">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.21/dist/katex.min.css" />
-  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.21/dist/katex.min.js"></script>
-  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.21/dist/contrib/auto-render.min.js" onload="renderNow()"></script>
-  <style>
-    * { box-sizing: border-box; }
-    html, body {
-      margin: 0;
-      padding: 0;
-      background: $bgHex;
-      color: $colorHex;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Devanagari", sans-serif;
-      font-size: ${fontSize}px;
-      font-weight: $fontWeight;
-      line-height: 1.5;
-      overflow-x: auto;
-      overflow-y: hidden;
-    }
-    #root { padding: 2px 0; }
-    p { margin: 0 0 4px 0; }
-    p:last-child { margin-bottom: 0; }
-    .katex-display { overflow-x: auto; overflow-y: hidden; margin: 4px 0; }
-    img.diagram {
-      display: block;
-      max-width: 100%;
-      max-height: 240px;
-      height: auto;
-      margin: 8px 0;
-      border-radius: 8px;
-      border: 1px solid #e5e5e5;
-      background: #ffffff;
-    }
-  </style>
-</head>
-<body>
-  <div id="root"></div>
-  <script>
-    const DATA = $payload;
-    function escapeHtml(s) {
-      return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-    }
-    function formatInline(t) {
-      let html = escapeHtml(t);
-      html = html.replace(/!\\[([^\\]]*)\\]\\(([^)]+)\\)/g, function(_, alt, src) {
-        const clean = src.replace(/^\\.\\//, '');
-        const fileName = clean.split('/').pop();
-        const subSlug = String(DATA.subject || '').toLowerCase().replace(/\\s+/g, '_');
-        const chMatch = String(DATA.chapter || '').trim().match(/^(\\d+)/);
-        const chNum = chMatch ? chMatch[1].padStart(2, '0') : '00';
-        const encSub = encodeURIComponent(DATA.subject || '');
-        const encCh = encodeURIComponent(DATA.chapter || '');
-        const encPath = clean.split('/').map(encodeURIComponent).join('/');
-        const localSrc = 'file:///android_asset/flutter_assets/assets/qb-images/' + encodeURIComponent(subSlug + '_' + chNum + '_' + fileName);
-        const webSrc = 'https://ultra10th.in/qb-images/' + encSub + '/' + encCh + '/' + encPath;
-        return '<img class="diagram" src="' + localSrc + '" alt="' + escapeHtml(alt || 'Diagram') + '" onerror="this.onerror=null;this.src=\\'' + webSrc + '\\';" onload="reportHeight()" />';
-      });
-      return html.replace(/\\*\\*([^*]+)\\*\\*/g, '<strong>\$1</strong>');
-    }
-    function formatLine(line) {
-      if (!line || !line.trim()) return '<div style="height:4px"></div>';
-      const parts = String(line).split(/(\\\\\\([\\s\\S]*?\\\\\\))/g);
-      return '<p>' + parts.map(function(p) {
-        return (p.startsWith('\\\\(') && p.endsWith('\\\\)')) ? escapeHtml(p) : formatInline(p);
-      }).join('') + '</p>';
-    }
-    function formatRich(raw) {
-      const blocks = String(raw || '').split(/(\\\\\\[[\\s\\S]*?\\\\\\])/g);
-      return blocks.map(function(b) {
-        if (!b) return '';
-        if (b.startsWith('\\\\[') && b.endsWith('\\\\]')) return escapeHtml(b);
-        return b.split('\\n').map(formatLine).join('');
-      }).join('');
-    }
-    function reportHeight() {
-      const h = document.getElementById('root').scrollHeight;
-      if (window.SizeChannel && h > 0) {
-        window.SizeChannel.postMessage(String(h));
-      }
-    }
-    window.renderNow = function() {
-      if (typeof renderMathInElement === 'function') {
-        renderMathInElement(document.getElementById('root'), {
-          delimiters: [
-            { left: '\\\\[', right: '\\\\]', display: true },
-            { left: '\\\\(', right: '\\\\)', display: false }
-          ],
-          throwOnError: false
-        });
-      }
-      setTimeout(reportHeight, 40);
-      setTimeout(reportHeight, 250);
-    };
-    document.getElementById('root').innerHTML = formatRich(DATA.text);
-    renderNow();
-  </script>
-</body>
-</html>''';
+  String _assetPathFor(String src) {
+    final clean = src.replaceFirst(RegExp(r'^\./'), '');
+    final fileName = clean.split('/').last;
+    final subSlug = subject.toLowerCase().trim().replaceAll(RegExp(r'\s+'), '_');
+    final chMatch = RegExp(r'^(\d+)').firstMatch(chapter.trim());
+    final chNum = chMatch != null ? chMatch.group(1)!.padLeft(2, '0') : '00';
+    return 'assets/qb-images/${subSlug}_${chNum}_$fileName';
   }
 
   @override
   Widget build(BuildContext context) {
-    if (!MathText.needsRichRender(widget.text) || _controller == null) {
-      return Text(widget.text, style: widget.style);
+    final baseStyle = style ??
+        const TextStyle(
+          fontSize: 14.5,
+          color: Color(0xFF111111),
+          height: 1.45,
+        );
+
+    if (!needsRichRender(text)) {
+      return Text(text, style: baseStyle);
     }
-    final view = SizedBox(
-      height: _height,
-      width: double.infinity,
-      child: WebViewWidget(controller: _controller!),
+
+    // Split by display math \[...\] or markdown images ![alt](src)
+    final blockRegex = RegExp(r'(\\\[[\s\S]*?\\\]|!\[[^\]]*\]\([^)]+\))');
+    final blocks = <Widget>[];
+    int lastEnd = 0;
+
+    for (final match in blockRegex.allMatches(text)) {
+      if (match.start > lastEnd) {
+        final chunk = text.substring(lastEnd, match.start);
+        blocks.addAll(_buildTextParagraphs(chunk, baseStyle));
+      }
+      final token = match.group(0)!;
+      if (token.startsWith(r'\[') && token.endsWith(r'\]')) {
+        final tex = token.substring(2, token.length - 2).trim();
+        blocks.add(
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Math.tex(
+                tex,
+                mathStyle: MathStyle.display,
+                textStyle: baseStyle,
+                onErrorFallback: (_) => Text(tex, style: baseStyle),
+              ),
+            ),
+          ),
+        );
+      } else {
+        final imgMatch = RegExp(r'^!\[([^\]]*)\]\(([^)]+)\)$').firstMatch(token);
+        if (imgMatch != null) {
+          final assetPath = _assetPathFor(imgMatch.group(2)!.trim());
+          blocks.add(
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: Image.asset(
+                  assetPath,
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                ),
+              ),
+            ),
+          );
+        }
+      }
+      lastEnd = match.end;
+    }
+
+    if (lastEnd < text.length) {
+      blocks.addAll(_buildTextParagraphs(text.substring(lastEnd), baseStyle));
+    }
+
+    if (blocks.isEmpty) return const SizedBox.shrink();
+    if (blocks.length == 1) return blocks.first;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: blocks,
     );
-    return widget.ignorePointer ? IgnorePointer(child: view) : view;
+  }
+
+  List<Widget> _buildTextParagraphs(String chunk, TextStyle baseStyle) {
+    final lines = chunk.split('\n');
+    final widgets = <Widget>[];
+    for (int i = 0; i < lines.length; i++) {
+      final line = lines[i];
+      if (line.trim().isEmpty) {
+        if (i > 0 && i < lines.length - 1) {
+          widgets.add(const SizedBox(height: 6));
+        }
+        continue;
+      }
+      widgets.add(_buildInlineRichLine(line, baseStyle));
+    }
+    return widgets;
+  }
+
+  Widget _buildInlineRichLine(String line, TextStyle baseStyle) {
+    final tokenRegex = RegExp(r'(\\\([\s\S]*?\\\)|\*\*[^*]+\*\*)');
+    final spans = <InlineSpan>[];
+    int lastEnd = 0;
+
+    for (final match in tokenRegex.allMatches(line)) {
+      if (match.start > lastEnd) {
+        spans.add(TextSpan(text: line.substring(lastEnd, match.start)));
+      }
+      final token = match.group(0)!;
+      if (token.startsWith(r'\(') && token.endsWith(r'\)')) {
+        final tex = token.substring(2, token.length - 2).trim();
+        spans.add(
+          WidgetSpan(
+            alignment: PlaceholderAlignment.middle,
+            child: Math.tex(
+              tex,
+              mathStyle: MathStyle.text,
+              textStyle: baseStyle,
+              onErrorFallback: (_) => Text(tex, style: baseStyle),
+            ),
+          ),
+        );
+      } else if (token.startsWith('**') && token.endsWith('**')) {
+        spans.add(
+          TextSpan(
+            text: token.substring(2, token.length - 2),
+            style: baseStyle.copyWith(fontWeight: FontWeight.w800),
+          ),
+        );
+      }
+      lastEnd = match.end;
+    }
+
+    if (lastEnd < line.length) {
+      spans.add(TextSpan(text: line.substring(lastEnd)));
+    }
+
+    return Text.rich(
+      TextSpan(style: baseStyle, children: spans),
+    );
   }
 }
