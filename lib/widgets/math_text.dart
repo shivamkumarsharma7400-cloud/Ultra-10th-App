@@ -157,7 +157,7 @@ class _MathTextState extends State<MathText> {
         const webSrc = 'https://ultra10th.in/qb-images/' + encSub + '/' + encCh + '/' + encPath;
         return '<img class="diagram" src="' + localSrc + '" alt="' + escapeHtml(alt || 'Diagram') + '" onerror="this.onerror=null;this.src=\\'' + webSrc + '\\';" onload="reportHeight()" />';
       });
-      return html.replace(/\\*\\*([^*]+)\\*\\*/g, '<strong>\\$1</strong>');
+      return html.replace(/\\*\\*([^*]+)\\*\\*/g, '<strong>\$1</strong>');
     }
     function formatLine(line) {
       if (!line || !line.trim()) return '<div style="height:4px"></div>';
