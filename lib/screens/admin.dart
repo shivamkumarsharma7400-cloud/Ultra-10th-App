@@ -119,6 +119,14 @@ Future<void> changeRecord(
           'isPinned': data['isPinned'] != true
         else if (action == 'active')
           'isActive': data['isActive'] == false
+        else if (action == 'toggle_publish') ...{
+          'status':
+              (data['status'] == 'pending' || data['published'] == false)
+              ? 'published'
+              : 'pending',
+          'published':
+              (data['status'] == 'pending' || data['published'] == false),
+        }
         else
           'status': action,
         'updatedAt': FieldValue.serverTimestamp(),
@@ -150,6 +158,15 @@ class AdminMenu extends StatelessWidget {
               PopupMenuItem(value: s, child: Text('Mark $s')),
         ] else
           const PopupMenuItem(value: 'edit', child: Text('Edit')),
+        if (section == tests || section == importantQuestions)
+          PopupMenuItem(
+            value: 'toggle_publish',
+            child: Text(
+              (data['status'] == 'pending' || data['published'] == false)
+                  ? 'Publish'
+                  : 'Move to Draft',
+            ),
+          ),
         if (section == notices) ...[
           PopupMenuItem(
             value: 'pin',

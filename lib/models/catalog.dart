@@ -2,12 +2,14 @@ typedef Data = Map<String, dynamic>;
 
 const resources = 'resources',
     tests = 'mcq_tests',
+    importantQuestions = 'important_questions',
     notices = 'announcements',
     students = 'students',
     requests = 'deletion_requests';
 const sections = {
   resources: 'Study library',
   tests: 'Chapter tests',
+  importantQuestions: 'Important questions',
   notices: 'Notice board',
   students: 'Students',
   requests: 'Deletion requests',
@@ -49,6 +51,11 @@ bool matchesItem(
     return false;
   }
   if (section == notices && !manage && item['isActive'] == false) return false;
+  if (!manage &&
+      (section == tests || section == importantQuestions) &&
+      (item['status'] == 'pending' || item['published'] == false)) {
+    return false;
+  }
   if (category.isNotEmpty && item['category'] != category) return false;
   if (subject.isNotEmpty && item['subject'] != subject) return false;
   final needle = query.trim().toLowerCase();

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import '../models/catalog.dart';
+import '../models/chapters.dart';
 import '../models/mcq_test_model.dart';
 import '../models/user_model.dart';
 import '../services/firebase_service.dart';
@@ -181,14 +182,22 @@ class _StudyHubState extends State<StudyHub> {
     String subject = '',
     String? title,
   }) {
+    final effectiveSection = category == 'questions'
+        ? importantQuestions
+        : section;
+    final effectiveCategory = category == 'questions' ? '' : category;
     final label = title ??
-        (section == tests
+        (effectiveSection == tests
             ? (subject.isEmpty ? 'MCQ Tests' : '$subject MCQ Tests')
-            : (category.isEmpty
+            : effectiveSection == importantQuestions
+            ? (subject.isEmpty
+                  ? 'Important Questions'
+                  : '$subject Important Questions')
+            : (effectiveCategory.isEmpty
                   ? (subject.isEmpty ? 'All Resources' : subject)
                   : (subject.isEmpty
-                        ? (resourceTypes[category] ?? 'Resources')
-                        : '$subject ${resourceTypes[category] ?? ''}')));
+                        ? (resourceTypes[effectiveCategory] ?? 'Resources')
+                        : '$subject ${resourceTypes[effectiveCategory] ?? ''}')));
     pushWithLoader(
       context,
       (_) => Scaffold(
@@ -206,9 +215,9 @@ class _StudyHubState extends State<StudyHub> {
           ),
         ),
         body: Catalog(
-          section: section,
+          section: effectiveSection,
           onLogin: widget.user == null ? login : null,
-          initialCategory: category,
+          initialCategory: effectiveCategory,
           initialSubject: subject,
           standaloneScreen: true,
         ),
@@ -522,6 +531,272 @@ class _McqSubjectListScreen extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+}
+
+class ImportantQuestionsReaderScreen extends StatefulWidget {
+  final Data data;
+  const ImportantQuestionsReaderScreen({super.key, required this.data});
+
+  @override
+  State<ImportantQuestionsReaderScreen> createState() =>
+      _ImportantQuestionsReaderScreenState();
+}
+
+String _formatMathReadable(String input) {
+  var s = input
+      .replaceAll('**', '')
+      .replaceAll(r'\[', '\n')
+      .replaceAll(r'\]', '\n')
+      .replaceAll(r'\(', '')
+      .replaceAll(r'\)', '')
+      .replaceAll(r'\times', '×')
+      .replaceAll(r'\div', '÷')
+      .replaceAll(r'\pm', '±')
+      .replaceAll(r'\leq', '≤')
+      .replaceAll(r'\le', '≤')
+      .replaceAll(r'\geq', '≥')
+      .replaceAll(r'\ge', '≥')
+      .replaceAll(r'\neq', '≠')
+      .replaceAll(r'\approx', '≈')
+      .replaceAll(r'\pi', 'π')
+      .replaceAll(r'\theta', 'θ')
+      .replaceAll(r'\alpha', 'α')
+      .replaceAll(r'\beta', 'β')
+      .replaceAll(r'\gamma', 'γ')
+      .replaceAll(r'\Delta', 'Δ')
+      .replaceAll(r'\degree', '°')
+      .replaceAll(r'^\circ', '°')
+      .replaceAll(r'\rightarrow', '→')
+      .replaceAll(r'\Rightarrow', '⇒')
+      .replaceAll(r'\cdot', '·');
+  s = s.replaceAllMapped(
+    RegExp(r'\\frac\{([^}]*)\}\{([^}]*)\}'),
+    (m) => '(${m[1]})/(${m[2]})',
+  );
+  s = s.replaceAllMapped(
+    RegExp(r'\\sqrt\{([^}]*)\}'),
+    (m) => '√(${m[1]})',
+  );
+  return s.replaceAll(RegExp(r'\n{3,}'), '\n\n').trim();
+}
+
+class _ImportantQuestionsReaderScreenState
+    extends State<ImportantQuestionsReaderScreen> {
+  final Set<int> revealedIndices = {};
+
+  @override
+  Widget build(BuildContext context) {
+    final questions = (widget.data['questions'] as List? ?? [])
+        .whereType<Map>()
+        .map((m) => Map<String, dynamic>.from(m))
+        .toList();
+    final typeLabel = widget.data['type'] == 'long'
+        ? 'Long Answer Type Questions'
+        : 'Short Type Questions';
+    final allShown =
+        questions.isNotEmpty && revealedIndices.length == questions.length;
+    return Scaffold(
+      backgroundColor: _bg,
+      appBar: AppBar(
+        backgroundColor: _surface,
+        foregroundColor: _ink,
+        title: Text(
+          widget.data['chapter']?.toString() ??
+              widget.data['title']?.toString() ??
+              'Important Questions',
+          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              setState(() {
+                if (allShown) {
+                  revealedIndices.clear();
+                } else {
+                  revealedIndices.addAll(
+                    List.generate(questions.length, (i) => i),
+                  );
+                }
+              });
+            },
+            child: Text(allShown ? 'Hide All' : 'Show All'),
+          ),
+        ],
+      ),
+      body: ListView.builder(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 48),
+        itemCount: questions.length + 1,
+        itemBuilder: (context, idx) {
+          if (idx == 0) {
+            return Container(
+              margin: const EdgeInsets.only(bottom: 14),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: _surface,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: _line),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${widget.data['subject'] ?? ''} · $typeLabel',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: _muted,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '${questions.length} Questions with Solutions',
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                            color: _ink,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }
+          final qIdx = idx - 1;
+          final q = questions[qIdx];
+          final qNum = q['id'] ?? idx;
+          final qText = _formatMathReadable(q['question']?.toString() ?? '');
+          final aText = _formatMathReadable(q['answer']?.toString() ?? '');
+          final isOpen = revealedIndices.contains(qIdx);
+          return Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: _surface,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: _line),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: _ink,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        'Q$qNum',
+                        style: const TextStyle(
+                          color: _surface,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        qText,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: 700,
+                          color: _ink,
+                          height: 1.45,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                if (aText.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  OutlinedButton(
+                    onPressed: () {
+                      setState(() {
+                        if (isOpen) {
+                          revealedIndices.remove(qIdx);
+                        } else {
+                          revealedIndices.add(qIdx);
+                        }
+                      });
+                    },
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: isOpen ? _surface : _ink,
+                      backgroundColor: isOpen ? _ink : _surface,
+                      side: BorderSide(color: isOpen ? _ink : _line),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
+                    child: Text(
+                      isOpen ? 'Hide Solution' : 'Show Solution',
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+                if (isOpen && aText.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF6F6F6),
+                      borderRadius: BorderRadius.circular(10),
+                      border: const Border(
+                        left: BorderSide(color: _ink, width: 3),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'SOLUTION / ANSWER',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            color: _muted,
+                            letterSpacing: 0.5,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          aText,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            color: _ink,
+                            height: 1.5,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 }
@@ -1235,6 +1510,272 @@ class _LiveSearchResults extends StatelessWidget {
   }
 }
 
+class ImportantQuestionsReaderScreen extends StatefulWidget {
+  final Data data;
+  const ImportantQuestionsReaderScreen({super.key, required this.data});
+
+  @override
+  State<ImportantQuestionsReaderScreen> createState() =>
+      _ImportantQuestionsReaderScreenState();
+}
+
+String _formatMathReadable(String input) {
+  var s = input
+      .replaceAll('**', '')
+      .replaceAll(r'\[', '\n')
+      .replaceAll(r'\]', '\n')
+      .replaceAll(r'\(', '')
+      .replaceAll(r'\)', '')
+      .replaceAll(r'\times', '×')
+      .replaceAll(r'\div', '÷')
+      .replaceAll(r'\pm', '±')
+      .replaceAll(r'\leq', '≤')
+      .replaceAll(r'\le', '≤')
+      .replaceAll(r'\geq', '≥')
+      .replaceAll(r'\ge', '≥')
+      .replaceAll(r'\neq', '≠')
+      .replaceAll(r'\approx', '≈')
+      .replaceAll(r'\pi', 'π')
+      .replaceAll(r'\theta', 'θ')
+      .replaceAll(r'\alpha', 'α')
+      .replaceAll(r'\beta', 'β')
+      .replaceAll(r'\gamma', 'γ')
+      .replaceAll(r'\Delta', 'Δ')
+      .replaceAll(r'\degree', '°')
+      .replaceAll(r'^\circ', '°')
+      .replaceAll(r'\rightarrow', '→')
+      .replaceAll(r'\Rightarrow', '⇒')
+      .replaceAll(r'\cdot', '·');
+  s = s.replaceAllMapped(
+    RegExp(r'\\frac\{([^}]*)\}\{([^}]*)\}'),
+    (m) => '(${m[1]})/(${m[2]})',
+  );
+  s = s.replaceAllMapped(
+    RegExp(r'\\sqrt\{([^}]*)\}'),
+    (m) => '√(${m[1]})',
+  );
+  return s.replaceAll(RegExp(r'\n{3,}'), '\n\n').trim();
+}
+
+class _ImportantQuestionsReaderScreenState
+    extends State<ImportantQuestionsReaderScreen> {
+  final Set<int> revealedIndices = {};
+
+  @override
+  Widget build(BuildContext context) {
+    final questions = (widget.data['questions'] as List? ?? [])
+        .whereType<Map>()
+        .map((m) => Map<String, dynamic>.from(m))
+        .toList();
+    final typeLabel = widget.data['type'] == 'long'
+        ? 'Long Answer Type Questions'
+        : 'Short Type Questions';
+    final allShown =
+        questions.isNotEmpty && revealedIndices.length == questions.length;
+    return Scaffold(
+      backgroundColor: _bg,
+      appBar: AppBar(
+        backgroundColor: _surface,
+        foregroundColor: _ink,
+        title: Text(
+          widget.data['chapter']?.toString() ??
+              widget.data['title']?.toString() ??
+              'Important Questions',
+          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              setState(() {
+                if (allShown) {
+                  revealedIndices.clear();
+                } else {
+                  revealedIndices.addAll(
+                    List.generate(questions.length, (i) => i),
+                  );
+                }
+              });
+            },
+            child: Text(allShown ? 'Hide All' : 'Show All'),
+          ),
+        ],
+      ),
+      body: ListView.builder(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 48),
+        itemCount: questions.length + 1,
+        itemBuilder: (context, idx) {
+          if (idx == 0) {
+            return Container(
+              margin: const EdgeInsets.only(bottom: 14),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: _surface,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: _line),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${widget.data['subject'] ?? ''} · $typeLabel',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: _muted,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '${questions.length} Questions with Solutions',
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                            color: _ink,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }
+          final qIdx = idx - 1;
+          final q = questions[qIdx];
+          final qNum = q['id'] ?? idx;
+          final qText = _formatMathReadable(q['question']?.toString() ?? '');
+          final aText = _formatMathReadable(q['answer']?.toString() ?? '');
+          final isOpen = revealedIndices.contains(qIdx);
+          return Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: _surface,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: _line),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: _ink,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        'Q$qNum',
+                        style: const TextStyle(
+                          color: _surface,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        qText,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: 700,
+                          color: _ink,
+                          height: 1.45,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                if (aText.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  OutlinedButton(
+                    onPressed: () {
+                      setState(() {
+                        if (isOpen) {
+                          revealedIndices.remove(qIdx);
+                        } else {
+                          revealedIndices.add(qIdx);
+                        }
+                      });
+                    },
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: isOpen ? _surface : _ink,
+                      backgroundColor: isOpen ? _ink : _surface,
+                      side: BorderSide(color: isOpen ? _ink : _line),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
+                    child: Text(
+                      isOpen ? 'Hide Solution' : 'Show Solution',
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+                if (isOpen && aText.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF6F6F6),
+                      borderRadius: BorderRadius.circular(10),
+                      border: const Border(
+                        left: BorderSide(color: _ink, width: 3),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'SOLUTION / ANSWER',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            color: _muted,
+                            letterSpacing: 0.5,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          aText,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            color: _ink,
+                            height: 1.5,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
 class _SearchResultCard extends StatelessWidget {
   final String label;
   final String title;
@@ -1463,6 +2004,7 @@ class Catalog extends StatefulWidget {
 class _CatalogState extends State<Catalog> {
   late String category = widget.initialCategory;
   late String subject = widget.initialSubject;
+  String iqType = 'short';
   String query = '';
   String get section => widget.section;
   late Stream<QuerySnapshot<Data>> feed = subscribe();
@@ -1490,6 +2032,15 @@ class _CatalogState extends State<Catalog> {
       preview(context, data);
       return;
     }
+    if (section == importantQuestions) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => ImportantQuestionsReaderScreen(data: data),
+        ),
+      );
+      return;
+    }
     if (section == tests) {
       final test = McqTest.fromData(doc.id, data);
       if (test.playable) {
@@ -1510,7 +2061,10 @@ class _CatalogState extends State<Catalog> {
         : section == notices
         ? noticeTypes
         : <String, String>{};
-    final hasSubject = section == tests || section == resources;
+    final hasSubject =
+        section == tests ||
+        section == resources ||
+        section == importantQuestions;
     return StreamBuilder<QuerySnapshot<Data>>(
       stream: feed,
       builder: (context, snap) {
@@ -1550,8 +2104,21 @@ class _CatalogState extends State<Catalog> {
                 manage: widget.manage,
               ),
             )
+            .where(
+              (d) =>
+                  section != importantQuestions ||
+                  widget.manage ||
+                  (d.data()['type'] ?? 'short') == iqType,
+            )
             .toList()
-          ..sort(byDate);
+          ..sort((a, b) {
+            if (section == resources ||
+                section == tests ||
+                section == importantQuestions) {
+              return compareByChapter(a.data(), b.data());
+            }
+            return byDate(a, b);
+          });
         final subjectsHere = {
           ...subjects,
           ...docs
@@ -1615,6 +2182,37 @@ class _CatalogState extends State<Catalog> {
                             ),
                     ),
                   ),
+                  if (section == importantQuestions && !widget.manage)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 10),
+                      child: Row(
+                        children: [
+                          for (final entry in const {
+                            'short': 'Short Type Questions',
+                            'long': 'Long Answer Type Questions',
+                          }.entries)
+                            Expanded(
+                              child: Padding(
+                                padding: EdgeInsets.only(
+                                  right: entry.key == 'short' ? 6 : 0,
+                                  left: entry.key == 'long' ? 6 : 0,
+                                ),
+                                child: ChoiceChip(
+                                  label: Center(
+                                    child: Text(
+                                      entry.value,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                  selected: iqType == entry.key,
+                                  onSelected: (_) =>
+                                      setState(() => iqType = entry.key),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
                   if (types.isNotEmpty)
                     SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
@@ -1715,6 +2313,11 @@ class _CatalogState extends State<Catalog> {
             final meta = <String>[
               if (data['isPinned'] == true) 'Pinned',
               if (data['isActive'] == false) 'Hidden',
+              if (widget.manage &&
+                  (data['status'] == 'pending' || data['published'] == false))
+                'Pending Review',
+              if (section == importantQuestions)
+                data['type'] == 'long' ? 'Long Answer' : 'Short Type',
               if (types.containsKey(data['category'])) types[data['category']]!,
               if (data['subject'] != null) data['subject'],
               if (section == notices && timeOf(data) > 0)
@@ -1728,6 +2331,8 @@ class _CatalogState extends State<Catalog> {
               data['message'],
               if (section == tests)
                 '${(data['questions'] as List?)?.length ?? 0} questions · ${data['durationMinutes'] ?? 20} min',
+              if (section == importantQuestions)
+                '${(data['questions'] as List?)?.length ?? 0} questions with solutions',
             ].whereType<String>().where((s) => s.isNotEmpty).join(' · ');
             return Container(
               margin: const EdgeInsets.only(bottom: 10),
@@ -1805,6 +2410,272 @@ class _CatalogState extends State<Catalog> {
           },
         );
       },
+    );
+  }
+}
+
+class ImportantQuestionsReaderScreen extends StatefulWidget {
+  final Data data;
+  const ImportantQuestionsReaderScreen({super.key, required this.data});
+
+  @override
+  State<ImportantQuestionsReaderScreen> createState() =>
+      _ImportantQuestionsReaderScreenState();
+}
+
+String _formatMathReadable(String input) {
+  var s = input
+      .replaceAll('**', '')
+      .replaceAll(r'\[', '\n')
+      .replaceAll(r'\]', '\n')
+      .replaceAll(r'\(', '')
+      .replaceAll(r'\)', '')
+      .replaceAll(r'\times', '×')
+      .replaceAll(r'\div', '÷')
+      .replaceAll(r'\pm', '±')
+      .replaceAll(r'\leq', '≤')
+      .replaceAll(r'\le', '≤')
+      .replaceAll(r'\geq', '≥')
+      .replaceAll(r'\ge', '≥')
+      .replaceAll(r'\neq', '≠')
+      .replaceAll(r'\approx', '≈')
+      .replaceAll(r'\pi', 'π')
+      .replaceAll(r'\theta', 'θ')
+      .replaceAll(r'\alpha', 'α')
+      .replaceAll(r'\beta', 'β')
+      .replaceAll(r'\gamma', 'γ')
+      .replaceAll(r'\Delta', 'Δ')
+      .replaceAll(r'\degree', '°')
+      .replaceAll(r'^\circ', '°')
+      .replaceAll(r'\rightarrow', '→')
+      .replaceAll(r'\Rightarrow', '⇒')
+      .replaceAll(r'\cdot', '·');
+  s = s.replaceAllMapped(
+    RegExp(r'\\frac\{([^}]*)\}\{([^}]*)\}'),
+    (m) => '(${m[1]})/(${m[2]})',
+  );
+  s = s.replaceAllMapped(
+    RegExp(r'\\sqrt\{([^}]*)\}'),
+    (m) => '√(${m[1]})',
+  );
+  return s.replaceAll(RegExp(r'\n{3,}'), '\n\n').trim();
+}
+
+class _ImportantQuestionsReaderScreenState
+    extends State<ImportantQuestionsReaderScreen> {
+  final Set<int> revealedIndices = {};
+
+  @override
+  Widget build(BuildContext context) {
+    final questions = (widget.data['questions'] as List? ?? [])
+        .whereType<Map>()
+        .map((m) => Map<String, dynamic>.from(m))
+        .toList();
+    final typeLabel = widget.data['type'] == 'long'
+        ? 'Long Answer Type Questions'
+        : 'Short Type Questions';
+    final allShown =
+        questions.isNotEmpty && revealedIndices.length == questions.length;
+    return Scaffold(
+      backgroundColor: _bg,
+      appBar: AppBar(
+        backgroundColor: _surface,
+        foregroundColor: _ink,
+        title: Text(
+          widget.data['chapter']?.toString() ??
+              widget.data['title']?.toString() ??
+              'Important Questions',
+          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              setState(() {
+                if (allShown) {
+                  revealedIndices.clear();
+                } else {
+                  revealedIndices.addAll(
+                    List.generate(questions.length, (i) => i),
+                  );
+                }
+              });
+            },
+            child: Text(allShown ? 'Hide All' : 'Show All'),
+          ),
+        ],
+      ),
+      body: ListView.builder(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 48),
+        itemCount: questions.length + 1,
+        itemBuilder: (context, idx) {
+          if (idx == 0) {
+            return Container(
+              margin: const EdgeInsets.only(bottom: 14),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: _surface,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: _line),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${widget.data['subject'] ?? ''} · $typeLabel',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: _muted,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '${questions.length} Questions with Solutions',
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                            color: _ink,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }
+          final qIdx = idx - 1;
+          final q = questions[qIdx];
+          final qNum = q['id'] ?? idx;
+          final qText = _formatMathReadable(q['question']?.toString() ?? '');
+          final aText = _formatMathReadable(q['answer']?.toString() ?? '');
+          final isOpen = revealedIndices.contains(qIdx);
+          return Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: _surface,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: _line),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: _ink,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        'Q$qNum',
+                        style: const TextStyle(
+                          color: _surface,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        qText,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: 700,
+                          color: _ink,
+                          height: 1.45,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                if (aText.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  OutlinedButton(
+                    onPressed: () {
+                      setState(() {
+                        if (isOpen) {
+                          revealedIndices.remove(qIdx);
+                        } else {
+                          revealedIndices.add(qIdx);
+                        }
+                      });
+                    },
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: isOpen ? _surface : _ink,
+                      backgroundColor: isOpen ? _ink : _surface,
+                      side: BorderSide(color: isOpen ? _ink : _line),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
+                    child: Text(
+                      isOpen ? 'Hide Solution' : 'Show Solution',
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+                if (isOpen && aText.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF6F6F6),
+                      borderRadius: BorderRadius.circular(10),
+                      border: const Border(
+                        left: BorderSide(color: _ink, width: 3),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'SOLUTION / ANSWER',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            color: _muted,
+                            letterSpacing: 0.5,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          aText,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            color: _ink,
+                            height: 1.5,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 }

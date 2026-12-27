@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/catalog.dart';
+import '../models/chapters.dart';
 import '../models/question_bank.dart';
 import 'reader.dart';
 
@@ -250,10 +251,55 @@ class _EditorState extends State<Editor> {
           field('title', 'Title'),
           if (!test) choice('category', 'Category', types),
           if (!notice) ...[
-            choice('subject', 'Subject', {
-              for (final s in {...subjects, data['subject'] as String}) s: s,
-            }),
-            field('chapter', 'Chapter'),
+            DropdownButtonFormField<String>(
+              initialValue: data['subject'],
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Subject'),
+              items: [
+                for (final s in {...subjects, data['subject'] as String})
+                  DropdownMenuItem(value: s, child: Text(s)),
+              ],
+              onChanged: (v) {
+                if (v == null) return;
+                setState(() {
+                  data['subject'] = v;
+                  final chs = chaptersForSubject(v);
+                  if (!chs.contains(data['chapter'])) {
+                    data['chapter'] = chs.isNotEmpty ? chs.first : '';
+                  }
+                });
+              },
+            ),
+            Builder(
+              builder: (context) {
+                final subj = data['subject'] as String? ?? subjects.first;
+                final chList = chaptersForSubject(subj);
+                final currentCh = data['chapter'] as String? ?? '';
+                final options = <String>[
+                  '',
+                  ...chList,
+                  if (currentCh.isNotEmpty && !chList.contains(currentCh))
+                    currentCh,
+                ];
+                return DropdownButtonFormField<String>(
+                  key: ValueKey(subj),
+                  initialValue: options.contains(currentCh) ? currentCh : '',
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Chapter'),
+                  items: [
+                    for (final ch in options)
+                      DropdownMenuItem(
+                        value: ch,
+                        child: Text(
+                          ch.isEmpty ? '-- Select Chapter --' : ch,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                  ],
+                  onChanged: (v) => setState(() => data['chapter'] = v ?? ''),
+                );
+              },
+            ),
           ],
           if (!test) ...[
             field(
