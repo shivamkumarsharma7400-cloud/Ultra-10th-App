@@ -2117,7 +2117,7 @@ String _buildImportantQuestionsHtml({
           const webSrc = 'https://ultra10th.in/qb-images/' + encSub + '/' + encCh + '/' + encPath;
           return '<img class="diagram" src="' + localSrc + '" alt="' + escapeHtml(alt || 'Diagram') + '" onerror="this.onerror=null;this.src=\\'' + webSrc + '\\';" />';
         });
-        html = html.replace(/\\*\\*([^*]+)\\*\\*/g, '<strong>$1</strong>');
+        html = html.replace(/\\*\\*([^*]+)\\*\\*/g, '<strong>\$1</strong>');
         return html.split('\\n').map(function(l) {
           return l.trim() ? '<p>' + l + '</p>' : '<div style="height:6px"></div>';
         }).join('');
