@@ -1472,6 +1472,7 @@ class Catalog extends StatefulWidget {
 class _CatalogState extends State<Catalog> {
   late String category = widget.initialCategory;
   late String subject = widget.initialSubject;
+  String sampleYear = '';
   String iqType = 'short';
   String query = '';
   String get section => widget.section;
@@ -1561,7 +1562,13 @@ class _CatalogState extends State<Catalog> {
           );
         }
         final docs = snap.data!.docs;
-        final visible = docs
+        final isSampleFlow =
+            section == resources &&
+            category == 'samplepaper' &&
+            !widget.manage;
+        final showSampleYears =
+            isSampleFlow && sampleYear.isEmpty && query.isEmpty;
+        final baseVisible = docs
             .where(
               (d) => matchesItem(
                 d.data(),
@@ -1577,6 +1584,24 @@ class _CatalogState extends State<Catalog> {
                   section != importantQuestions ||
                   widget.manage ||
                   (d.data()['type'] ?? 'short') == iqType,
+            )
+            .toList();
+        final sampleYears = showSampleYears
+            ? ({
+                ...samplePaperYears,
+                ...baseVisible
+                    .map((d) => (d.data()['year'] ?? d.data()['chapter'] ?? '').toString().trim())
+                    .where((y) => y.isNotEmpty),
+              }.toList()
+              ..sort((a, b) => b.compareTo(a)))
+            : const <String>[];
+        final visible = baseVisible
+            .where(
+              (d) =>
+                  !isSampleFlow ||
+                  sampleYear.isEmpty ||
+                  (d.data()['year'] ?? d.data()['chapter'] ?? '').toString().trim() ==
+                      sampleYear,
             )
             .toList()
           ..sort((a, b) {
@@ -1599,7 +1624,9 @@ class _CatalogState extends State<Catalog> {
           key: PageStorageKey('$section-$category-$subject'),
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 98),
-          itemCount: visible.isEmpty ? 2 : visible.length + 1,
+          itemCount: showSampleYears
+              ? sampleYears.length + 1
+              : (visible.isEmpty ? 2 : visible.length + 1),
           itemBuilder: (context, i) {
             if (i == 0) {
               return Column(
@@ -1702,8 +1729,10 @@ class _CatalogState extends State<Catalog> {
                                 backgroundColor: _surface,
                                 side: const BorderSide(color: _line),
                                 selected: e.key == category,
-                                onSelected: (_) =>
-                                    setState(() => category = e.key),
+                                onSelected: (_) => setState(() {
+                                  category = e.key;
+                                  sampleYear = '';
+                                }),
                               ),
                             ),
                         ],
@@ -1747,7 +1776,9 @@ class _CatalogState extends State<Catalog> {
                           horizontal: 8,
                         ),
                         child: Text(
-                          '${visible.length} ${visible.length == 1 ? 'item' : 'items'}',
+                          showSampleYears
+                              ? '${sampleYears.length} years'
+                              : '${visible.length} ${visible.length == 1 ? 'item' : 'items'}',
                           style: const TextStyle(
                             color: _muted,
                             fontSize: 12.5,
@@ -1757,7 +1788,95 @@ class _CatalogState extends State<Catalog> {
                       ),
                     ],
                   ),
+                  if (isSampleFlow && sampleYear.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: ActionChip(
+                          avatar: const Icon(Icons.arrow_back_rounded, size: 16),
+                          label: Text('All Years · $sampleYear'),
+                          onPressed: () => setState(() => sampleYear = ''),
+                        ),
+                      ),
+                    ),
                 ],
+              );
+            }
+            if (showSampleYears) {
+              final yr = sampleYears[i - 1];
+              final count = baseVisible
+                  .where(
+                    (d) =>
+                        (d.data()['year'] ?? d.data()['chapter'] ?? '')
+                            .toString()
+                            .trim() ==
+                        yr,
+                  )
+                  .length;
+              return Container(
+                margin: const EdgeInsets.only(bottom: 10),
+                decoration: BoxDecoration(
+                  color: _surface,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: _line),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () => setState(() => sampleYear = yr),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 14,
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 42,
+                          height: 42,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF3F4F6),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: const Icon(
+                            Icons.calendar_today_rounded,
+                            size: 20,
+                            color: _ink,
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '$yr Sample Papers',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 15.5,
+                                  color: _ink,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                '$count ${count == 1 ? 'PDF paper' : 'PDF papers'}',
+                                style: const TextStyle(
+                                  color: _muted,
+                                  fontSize: 12.5,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Icon(
+                          Icons.chevron_right_rounded,
+                          size: 22,
+                          color: _ink,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               );
             }
             if (visible.isEmpty) {
@@ -1862,7 +1981,17 @@ class _CatalogState extends State<Catalog> {
                       ),
                       if (widget.manage)
                         AdminMenu(doc: doc)
-                      else
+                      else ...[
+                        if (section == resources &&
+                            data['category'] == 'samplepaper')
+                          const Padding(
+                            padding: EdgeInsets.only(right: 6),
+                            child: Icon(
+                              Icons.picture_as_pdf_rounded,
+                              size: 22,
+                              color: Color(0xFFB91C1C),
+                            ),
+                          ),
                         Icon(
                           widget.onLogin != null
                               ? Icons.lock_outline
@@ -1870,6 +1999,7 @@ class _CatalogState extends State<Catalog> {
                           size: 20,
                           color: _ink,
                         ),
+                      ],
                     ],
                   ),
                 ),

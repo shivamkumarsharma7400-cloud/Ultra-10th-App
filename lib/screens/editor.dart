@@ -29,12 +29,17 @@ class _EditorState extends State<Editor> {
     final source = widget.doc?.data() ?? {};
     for (final key in [
       'title',
-      if (!notice) ...['subject', 'chapter'],
+      if (!notice) ...['subject', 'chapter', 'year'],
       if (!test) ...['category', 'link', notice ? 'message' : 'description'],
     ]) {
       data[key] = source[key] ?? '';
     }
     if (!notice && data['subject'] == '') data['subject'] = subjects.first;
+    if (!notice && data['year'] == '') {
+      data['year'] = (source['chapter']?.toString().isNotEmpty == true)
+          ? source['chapter'].toString()
+          : samplePaperYears.first;
+    }
     if (!test && !types.containsKey(data['category'])) {
       data['category'] = types.keys.first;
     }
@@ -95,6 +100,13 @@ class _EditorState extends State<Editor> {
         return invalid(e.message);
       }
     }
+    if (!test && !notice && data['category'] == 'samplepaper') {
+      final yr = (data['year']?.toString().trim().isNotEmpty == true)
+          ? data['year'].toString().trim()
+          : samplePaperYears.first;
+      payload['year'] = yr;
+      payload['chapter'] = yr;
+    }
     setState(() {
       saving = true;
       error = null;
@@ -140,13 +152,20 @@ class _EditorState extends State<Editor> {
           for (final e in values.entries)
             DropdownMenuItem(value: e.key, child: Text(e.value)),
         ],
-        onChanged: (v) => data[key] = v,
+        onChanged: (v) => setState(() => data[key] = v),
       );
 
   void importQuestions() {
     final parsed = parseBank(bulk.text);
     if (parsed.isEmpty) {
       return invalid('No questions detected. Check the sample format.');
+    }
+    if (!test && !notice && data['category'] == 'samplepaper') {
+      final yr = (data['year']?.toString().trim().isNotEmpty == true)
+          ? data['year'].toString().trim()
+          : samplePaperYears.first;
+      payload['year'] = yr;
+      payload['chapter'] = yr;
     }
     setState(() {
       questions.addAll(parsed);
@@ -261,7 +280,14 @@ class _EditorState extends State<Editor> {
               ],
               onChanged: (v) {
                 if (v == null) return;
-                setState(() {
+                if (!test && !notice && data['category'] == 'samplepaper') {
+      final yr = (data['year']?.toString().trim().isNotEmpty == true)
+          ? data['year'].toString().trim()
+          : samplePaperYears.first;
+      payload['year'] = yr;
+      payload['chapter'] = yr;
+    }
+    setState(() {
                   data['subject'] = v;
                   final chs = chaptersForSubject(v);
                   if (!chs.contains(data['chapter'])) {
@@ -270,36 +296,58 @@ class _EditorState extends State<Editor> {
                 });
               },
             ),
-            Builder(
-              builder: (context) {
-                final subj = data['subject'] as String? ?? subjects.first;
-                final chList = chaptersForSubject(subj);
-                final currentCh = data['chapter'] as String? ?? '';
-                final options = <String>[
-                  '',
-                  ...chList,
-                  if (currentCh.isNotEmpty && !chList.contains(currentCh))
-                    currentCh,
-                ];
-                return DropdownButtonFormField<String>(
-                  key: ValueKey(subj),
-                  initialValue: options.contains(currentCh) ? currentCh : '',
-                  isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Chapter'),
-                  items: [
-                    for (final ch in options)
-                      DropdownMenuItem(
-                        value: ch,
-                        child: Text(
-                          ch.isEmpty ? '-- Select Chapter --' : ch,
-                          overflow: TextOverflow.ellipsis,
+            if (!test && data['category'] == 'samplepaper')
+              Builder(
+                builder: (context) {
+                  final currentYr = data['year']?.toString() ?? samplePaperYears.first;
+                  final years = <String>[
+                    ...samplePaperYears,
+                    if (currentYr.isNotEmpty && !samplePaperYears.contains(currentYr))
+                      currentYr,
+                  ];
+                  return DropdownButtonFormField<String>(
+                    initialValue: years.contains(currentYr) ? currentYr : years.first,
+                    isExpanded: true,
+                    decoration: const InputDecoration(labelText: 'Exam Year'),
+                    items: [
+                      for (final yr in years)
+                        DropdownMenuItem(value: yr, child: Text(yr)),
+                    ],
+                    onChanged: (v) => setState(() => data['year'] = v ?? samplePaperYears.first),
+                  );
+                },
+              )
+            else
+              Builder(
+                builder: (context) {
+                  final subj = data['subject'] as String? ?? subjects.first;
+                  final chList = chaptersForSubject(subj);
+                  final currentCh = data['chapter'] as String? ?? '';
+                  final options = <String>[
+                    '',
+                    ...chList,
+                    if (currentCh.isNotEmpty && !chList.contains(currentCh))
+                      currentCh,
+                  ];
+                  return DropdownButtonFormField<String>(
+                    key: ValueKey(subj),
+                    initialValue: options.contains(currentCh) ? currentCh : '',
+                    isExpanded: true,
+                    decoration: const InputDecoration(labelText: 'Chapter'),
+                    items: [
+                      for (final ch in options)
+                        DropdownMenuItem(
+                          value: ch,
+                          child: Text(
+                            ch.isEmpty ? '-- Select Chapter --' : ch,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
-                      ),
-                  ],
-                  onChanged: (v) => setState(() => data['chapter'] = v ?? ''),
-                );
-              },
-            ),
+                    ],
+                    onChanged: (v) => setState(() => data['chapter'] = v ?? ''),
+                  );
+                },
+              ),
           ],
           if (!test) ...[
             field(

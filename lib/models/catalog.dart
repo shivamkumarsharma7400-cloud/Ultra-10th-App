@@ -30,6 +30,17 @@ const resourceTypes = {
   'questions': 'Important questions',
   'samplepaper': 'Sample papers',
 };
+const samplePaperYears = [
+  '2026',
+  '2025',
+  '2024',
+  '2023',
+  '2022',
+  '2021',
+  '2020',
+  '2019',
+  '2018',
+];
 const noticeTypes = {
   'board_alert': 'Board alert',
   'exam_update': 'Exam update',
@@ -63,6 +74,7 @@ bool matchesItem(
       [
         'title',
         'chapter',
+        'year',
         'description',
         'subject',
         'message',
