@@ -29,19 +29,4 @@ flutter:
   uses-material-design: true
   assets:
     - assets/images/
-    - assets/qb-images/Science/04 - कार्बन एवं उसके यौगिक/images/
-    - assets/qb-images/Science/06 - जैव प्रक्रम/images/
-    - assets/qb-images/Science/07 - नियंत्रण एवं समन्वय/images/
-    - assets/qb-images/Science/08 - जीव जनन कैसे करते हैं/images/
-    - assets/qb-images/Science/09 - आनुवंशिकता एवं जैव विकास/images/
-    - assets/qb-images/Science/10 - प्रकाश-परावर्तन तथा अपवर्तन/images/
-    - assets/qb-images/Science/11 - मानव नेत्र तथा रंग-बिरंगा संसार/images/
-    - assets/qb-images/Science/12 - विद्युत/images/
-    - assets/qb-images/Mathematics/03 - दो चर वाले रैखिक समीकरण युग्म/images/
-    - assets/qb-images/Mathematics/06 - त्रिभुज/images/
-    - assets/qb-images/Mathematics/08 - त्रिकोणमिति का परिचय/images/
-    - assets/qb-images/Mathematics/09 - त्रिकोणमिति के कुछ अनुप्रयोग/images/
-    - assets/qb-images/Mathematics/10 - वृत्त/images/
-    - assets/qb-images/Mathematics/11 - रचनाएँ/images/
-    - assets/qb-images/Mathematics/12 - वृत्त से संबंधित क्षेत्रफल/images/
-    - assets/qb-images/Mathematics/13 - पृष्ठीय क्षेत्रफल और आयतन/images/
+    - assets/qb-images/
