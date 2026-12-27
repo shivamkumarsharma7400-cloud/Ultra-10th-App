@@ -2050,10 +2050,10 @@ String _buildImportantQuestionsHtml({
     .ans-box {
       display: none;
       margin-top: 10px;
-      padding: 12px;
+      padding: 12px 14px;
       border-radius: 10px;
       background: #f6f6f6;
-      border-left: 3px solid #111111;
+      border: 1px solid #e5e5e5;
       font-size: 14px;
       color: #111111;
       overflow-x: auto;
@@ -2098,33 +2098,45 @@ String _buildImportantQuestionsHtml({
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;');
     }
-    function formatRich(raw) {
-      if (!raw) return '';
-      // Preserve math blocks while formatting markdown bold & images
-      const parts = String(raw).split(/(\\\\\\[[\\s\\S]*?\\\\\\]|\\\\\\([\\s\\S]*?\\\\\\))/g);
-      return parts.map(function(part) {
-        if ((part.startsWith('\\\\[') && part.endsWith('\\\\]')) ||
-            (part.startsWith('\\\\(') && part.endsWith('\\\\)'))) {
+    function formatInlineText(text) {
+      let html = escapeHtml(text);
+      html = html.replace(/!\\[([^\\]]*)\\]\\(([^)]+)\\)/g, function(_, alt, src) {
+        const clean = src.replace(/^\\.\\//, '');
+        const fileName = clean.split('/').pop();
+        const subSlug = String(DATA.subject || '').toLowerCase().replace(/\\s+/g, '_');
+        const chMatch = String(DATA.chapter || '').trim().match(/^(\\d+)/);
+        const chNum = chMatch ? chMatch[1].padStart(2, '0') : '00';
+        const encSub = encodeURIComponent(DATA.subject);
+        const encCh = encodeURIComponent(DATA.chapter);
+        const encPath = clean.split('/').map(encodeURIComponent).join('/');
+        const localSrc = 'file:///android_asset/flutter_assets/assets/qb-images/' + encodeURIComponent(subSlug + '_' + chNum + '_' + fileName);
+        const webSrc = 'https://ultra10th.in/qb-images/' + encSub + '/' + encCh + '/' + encPath;
+        return '<img class="diagram" src="' + localSrc + '" alt="' + escapeHtml(alt || 'Diagram') + '" onerror="this.onerror=null;this.src=\\'' + webSrc + '\\';" />';
+      });
+      return html.replace(/\\*\\*([^*]+)\\*\\*/g, '<strong>\$1</strong>');
+    }
+
+    function formatLine(line) {
+      if (!line || !line.trim()) return '<div style="height:6px"></div>';
+      const parts = String(line).split(/(\\\\\\([\\s\\S]*?\\\\\\))/g);
+      const inner = parts.map(function(part) {
+        if (part.startsWith('\\\\(') && part.endsWith('\\\\)')) {
           return escapeHtml(part);
         }
-        let html = escapeHtml(part);
-        html = html.replace(/!\\[([^\\]]*)\\]\\(([^)]+)\\)/g, function(_, alt, src) {
-          const clean = src.replace(/^\\.\\//, '');
-          const fileName = clean.split('/').pop();
-          const subSlug = String(DATA.subject || '').toLowerCase().replace(/\\s+/g, '_');
-          const chMatch = String(DATA.chapter || '').trim().match(/^(\\d+)/);
-          const chNum = chMatch ? chMatch[1].padStart(2, '0') : '00';
-          const encSub = encodeURIComponent(DATA.subject);
-          const encCh = encodeURIComponent(DATA.chapter);
-          const encPath = clean.split('/').map(encodeURIComponent).join('/');
-          const localSrc = 'file:///android_asset/flutter_assets/assets/qb-images/' + encodeURIComponent(subSlug + '_' + chNum + '_' + fileName);
-          const webSrc = 'https://ultra10th.in/qb-images/' + encSub + '/' + encCh + '/' + encPath;
-          return '<img class="diagram" src="' + localSrc + '" alt="' + escapeHtml(alt || 'Diagram') + '" onerror="this.onerror=null;this.src=\\'' + webSrc + '\\';" />';
-        });
-        html = html.replace(/\\*\\*([^*]+)\\*\\*/g, '<strong>\$1</strong>');
-        return html.split('\\n').map(function(l) {
-          return l.trim() ? '<p>' + l + '</p>' : '<div style="height:6px"></div>';
-        }).join('');
+        return formatInlineText(part);
+      }).join('');
+      return '<p>' + inner + '</p>';
+    }
+
+    function formatRich(raw) {
+      if (!raw) return '';
+      const blocks = String(raw).split(/(\\\\\\[[\\s\\S]*?\\\\\\])/g);
+      return blocks.map(function(block) {
+        if (!block) return '';
+        if (block.startsWith('\\\\[') && block.endsWith('\\\\]')) {
+          return escapeHtml(block);
+        }
+        return block.split('\\n').map(formatLine).join('');
       }).join('');
     }
 
