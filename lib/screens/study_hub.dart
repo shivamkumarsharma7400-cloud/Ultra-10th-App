@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:webview_flutter/webview_flutter.dart';
 import '../models/catalog.dart';
 import '../models/chapters.dart';
 import '../models/mcq_test_model.dart';
@@ -1889,59 +1891,38 @@ class ImportantQuestionsReaderScreen extends StatefulWidget {
       _ImportantQuestionsReaderScreenState();
 }
 
-String _formatMathReadable(String input) {
-  var s = input
-      .replaceAll('**', '')
-      .replaceAll(r'\[', '\n')
-      .replaceAll(r'\]', '\n')
-      .replaceAll(r'\(', '')
-      .replaceAll(r'\)', '')
-      .replaceAll(r'\times', '×')
-      .replaceAll(r'\div', '÷')
-      .replaceAll(r'\pm', '±')
-      .replaceAll(r'\leq', '≤')
-      .replaceAll(r'\le', '≤')
-      .replaceAll(r'\geq', '≥')
-      .replaceAll(r'\ge', '≥')
-      .replaceAll(r'\neq', '≠')
-      .replaceAll(r'\approx', '≈')
-      .replaceAll(r'\pi', 'π')
-      .replaceAll(r'\theta', 'θ')
-      .replaceAll(r'\alpha', 'α')
-      .replaceAll(r'\beta', 'β')
-      .replaceAll(r'\gamma', 'γ')
-      .replaceAll(r'\Delta', 'Δ')
-      .replaceAll(r'\degree', '°')
-      .replaceAll(r'^\circ', '°')
-      .replaceAll(r'\rightarrow', '→')
-      .replaceAll(r'\Rightarrow', '⇒')
-      .replaceAll(r'\cdot', '·');
-  s = s.replaceAllMapped(
-    RegExp(r'\\frac\{([^}]*)\}\{([^}]*)\}'),
-    (m) => '(${m[1]})/(${m[2]})',
-  );
-  s = s.replaceAllMapped(
-    RegExp(r'\\sqrt\{([^}]*)\}'),
-    (m) => '√(${m[1]})',
-  );
-  return s.replaceAll(RegExp(r'\n{3,}'), '\n\n').trim();
-}
-
 class _ImportantQuestionsReaderScreenState
     extends State<ImportantQuestionsReaderScreen> {
-  final Set<int> revealedIndices = {};
+  late final WebViewController _controller;
+  bool allShown = false;
 
   @override
-  Widget build(BuildContext context) {
+  void initState() {
+    super.initState();
     final questions = (widget.data['questions'] as List? ?? [])
         .whereType<Map>()
         .map((m) => Map<String, dynamic>.from(m))
         .toList();
+    final subject = widget.data['subject']?.toString() ?? '';
+    final chapter = widget.data['chapter']?.toString() ?? '';
     final typeLabel = widget.data['type'] == 'long'
         ? 'Long Answer Type Questions'
         : 'Short Type Questions';
-    final allShown =
-        questions.isNotEmpty && revealedIndices.length == questions.length;
+    _controller = WebViewController()
+      ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..setBackgroundColor(_bg)
+      ..loadHtmlString(
+        _buildImportantQuestionsHtml(
+          questions: questions,
+          subject: subject,
+          chapter: chapter,
+          typeLabel: typeLabel,
+        ),
+      );
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: _bg,
       appBar: AppBar(
@@ -1956,192 +1937,252 @@ class _ImportantQuestionsReaderScreenState
         actions: [
           TextButton(
             onPressed: () {
-              setState(() {
-                if (allShown) {
-                  revealedIndices.clear();
-                } else {
-                  revealedIndices.addAll(
-                    List.generate(questions.length, (i) => i),
-                  );
-                }
-              });
+              setState(() => allShown = !allShown);
+              _controller.runJavaScript(
+                'window.setAllSolutions && window.setAllSolutions(${allShown ? 'true' : 'false'});',
+              );
             },
             child: Text(allShown ? 'Hide All' : 'Show All'),
           ),
         ],
       ),
-      body: ListView.builder(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 48),
-        itemCount: questions.length + 1,
-        itemBuilder: (context, idx) {
-          if (idx == 0) {
-            return Container(
-              margin: const EdgeInsets.only(bottom: 14),
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: _surface,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: _line),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '${widget.data['subject'] ?? ''} · $typeLabel',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: _muted,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          '${questions.length} Questions with Solutions',
-                          style: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w800,
-                            color: _ink,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            );
-          }
-          final qIdx = idx - 1;
-          final q = questions[qIdx];
-          final qNum = q['id'] ?? idx;
-          final qText = _formatMathReadable(q['question']?.toString() ?? '');
-          final aText = _formatMathReadable(q['answer']?.toString() ?? '');
-          final isOpen = revealedIndices.contains(qIdx);
-          return Container(
-            margin: const EdgeInsets.only(bottom: 12),
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: _surface,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: _line),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: _ink,
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        'Q$qNum',
-                        style: const TextStyle(
-                          color: _surface,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        qText,
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: _ink,
-                          height: 1.45,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                if (aText.isNotEmpty) ...[
-                  const SizedBox(height: 10),
-                  OutlinedButton(
-                    onPressed: () {
-                      setState(() {
-                        if (isOpen) {
-                          revealedIndices.remove(qIdx);
-                        } else {
-                          revealedIndices.add(qIdx);
-                        }
-                      });
-                    },
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: isOpen ? _surface : _ink,
-                      backgroundColor: isOpen ? _ink : _surface,
-                      side: BorderSide(color: isOpen ? _ink : _line),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 6,
-                      ),
-                      minimumSize: Size.zero,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                    ),
-                    child: Text(
-                      isOpen ? 'Hide Solution' : 'Show Solution',
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ],
-                if (isOpen && aText.isNotEmpty) ...[
-                  const SizedBox(height: 10),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF6F6F6),
-                      borderRadius: BorderRadius.circular(10),
-                      border: const Border(
-                        left: BorderSide(color: _ink, width: 3),
-                      ),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'SOLUTION / ANSWER',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
-                            color: _muted,
-                            letterSpacing: 0.5,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          aText,
-                          style: const TextStyle(
-                            fontSize: 14,
-                            color: _ink,
-                            height: 1.5,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          );
-        },
-      ),
+      body: WebViewWidget(controller: _controller),
     );
   }
+}
+
+String _buildImportantQuestionsHtml({
+  required List<Map<String, dynamic>> questions,
+  required String subject,
+  required String chapter,
+  required String typeLabel,
+}) {
+  final payloadJson = jsonEncode({
+    'subject': subject,
+    'chapter': chapter,
+    'typeLabel': typeLabel,
+    'questions': questions,
+  });
+  return '''<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.21/dist/katex.min.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.21/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.21/dist/contrib/auto-render.min.js" onload="renderAllMath()"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 16px 14px 48px;
+      background: #f7f7f7;
+      color: #111111;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Devanagari", sans-serif;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+    .header-card {
+      background: #ffffff;
+      border: 1px solid #e1e1e1;
+      border-radius: 14px;
+      padding: 14px 16px;
+      margin-bottom: 14px;
+    }
+    .header-meta {
+      font-size: 12px;
+      font-weight: 700;
+      color: #666666;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+    .header-title {
+      margin-top: 4px;
+      font-size: 15px;
+      font-weight: 800;
+      color: #111111;
+    }
+    .q-card {
+      background: #ffffff;
+      border: 1px solid #e1e1e1;
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 12px;
+    }
+    .q-top {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .q-badge {
+      background: #111111;
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 800;
+      padding: 4px 8px;
+      border-radius: 6px;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+    .q-body {
+      flex: 1;
+      min-width: 0;
+      font-size: 15px;
+      font-weight: 600;
+      color: #111111;
+    }
+    .toggle-btn {
+      margin-top: 12px;
+      padding: 7px 12px;
+      border-radius: 8px;
+      border: 1px solid #d4d4d4;
+      background: #f7f7f7;
+      color: #111111;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .toggle-btn.open {
+      background: #111111;
+      color: #ffffff;
+      border-color: #111111;
+    }
+    .ans-box {
+      display: none;
+      margin-top: 10px;
+      padding: 12px;
+      border-radius: 10px;
+      background: #f6f6f6;
+      border-left: 3px solid #111111;
+      font-size: 14px;
+      color: #111111;
+      overflow-x: auto;
+    }
+    .ans-box.open {
+      display: block;
+    }
+    .ans-label {
+      font-size: 11px;
+      font-weight: 800;
+      color: #666666;
+      letter-spacing: 0.5px;
+      margin-bottom: 6px;
+    }
+    .katex-display {
+      overflow-x: auto;
+      overflow-y: hidden;
+      padding: 4px 0;
+      margin: 6px 0;
+    }
+    img.diagram {
+      display: block;
+      max-width: 100%;
+      max-height: 280px;
+      height: auto;
+      margin: 10px 0;
+      border-radius: 10px;
+      border: 1px solid #e5e5e5;
+      background: #ffffff;
+    }
+    p { margin: 0 0 6px 0; }
+    p:last-child { margin-bottom: 0; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script>
+    const DATA = $payloadJson;
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+    function formatRich(raw) {
+      if (!raw) return '';
+      // Preserve math blocks while formatting markdown bold & images
+      const parts = String(raw).split(/(\\\\\\[[\\s\\S]*?\\\\\\]|\\\\\\([\\s\\S]*?\\\\\\))/g);
+      return parts.map(function(part) {
+        if ((part.startsWith('\\\\[') && part.endsWith('\\\\]')) ||
+            (part.startsWith('\\\\(') && part.endsWith('\\\\)'))) {
+          return escapeHtml(part);
+        }
+        let html = escapeHtml(part);
+        html = html.replace(/!\\[([^\\]]*)\\]\\(([^)]+)\\)/g, function(_, alt, src) {
+          const clean = src.replace(/^\\.\\//, '');
+          const encSub = encodeURIComponent(DATA.subject);
+          const encCh = encodeURIComponent(DATA.chapter);
+          const encPath = clean.split('/').map(encodeURIComponent).join('/');
+          const localSrc = 'file:///android_asset/flutter_assets/assets/qb-images/' + encSub + '/' + encCh + '/' + encPath;
+          const webSrc = 'https://ultra10th.in/qb-images/' + encSub + '/' + encCh + '/' + encPath;
+          return '<img class="diagram" src="' + localSrc + '" alt="' + escapeHtml(alt || 'Diagram') + '" onerror="this.onerror=null;this.src=\\'' + webSrc + '\\';" />';
+        });
+        html = html.replace(/\\*\\*([^*]+)\\*\\*/g, '<strong>$1</strong>');
+        return html.split('\\n').map(function(l) {
+          return l.trim() ? '<p>' + l + '</p>' : '<div style="height:6px"></div>';
+        }).join('');
+      }).join('');
+    }
+
+    function buildPage() {
+      const root = document.getElementById('root');
+      let out = '<div class="header-card">' +
+        '<div class="header-meta">' + escapeHtml(DATA.subject + ' · ' + DATA.typeLabel) + '</div>' +
+        '<div class="header-title">' + DATA.questions.length + ' Questions with Solutions</div>' +
+      '</div>';
+
+      DATA.questions.forEach(function(q, idx) {
+        const qNum = q.id || (idx + 1);
+        const hasAns = Boolean(q.answer && String(q.answer).trim());
+        out += '<div class="q-card">' +
+          '<div class="q-top">' +
+            '<span class="q-badge">Q' + qNum + '</span>' +
+            '<div class="q-body">' + formatRich(q.question) + '</div>' +
+          '</div>' +
+          (hasAns
+            ? '<button class="toggle-btn" id="btn-' + idx + '" onclick="toggleAns(' + idx + ')">Show Solution</button>' +
+              '<div class="ans-box" id="ans-' + idx + '"><div class="ans-label">SOLUTION / ANSWER</div>' + formatRich(q.answer) + '</div>'
+            : '') +
+        '</div>';
+      });
+      root.innerHTML = out;
+    }
+
+    window.toggleAns = function(idx) {
+      const btn = document.getElementById('btn-' + idx);
+      const box = document.getElementById('ans-' + idx);
+      if (!btn || !box) return;
+      const open = box.classList.toggle('open');
+      btn.classList.toggle('open', open);
+      btn.textContent = open ? 'Hide Solution' : 'Show Solution';
+    };
+
+    window.setAllSolutions = function(open) {
+      DATA.questions.forEach(function(_, idx) {
+        const btn = document.getElementById('btn-' + idx);
+        const box = document.getElementById('ans-' + idx);
+        if (!btn || !box) return;
+        box.classList.toggle('open', open);
+        btn.classList.toggle('open', open);
+        btn.textContent = open ? 'Hide Solution' : 'Show Solution';
+      });
+    };
+
+    window.renderAllMath = function() {
+      if (typeof renderMathInElement === 'function') {
+        renderMathInElement(document.body, {
+          delimiters: [
+            { left: '\\\\[', right: '\\\\]', display: true },
+            { left: '\\\\(', right: '\\\\)', display: false }
+          ],
+          throwOnError: false
+        });
+      }
+    };
+
+    buildPage();
+    renderAllMath();
+  </script>
+</body>
+</html>''';
 }
