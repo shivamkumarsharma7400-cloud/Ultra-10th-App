@@ -2110,10 +2110,14 @@ String _buildImportantQuestionsHtml({
         let html = escapeHtml(part);
         html = html.replace(/!\\[([^\\]]*)\\]\\(([^)]+)\\)/g, function(_, alt, src) {
           const clean = src.replace(/^\\.\\//, '');
+          const fileName = clean.split('/').pop();
+          const subSlug = String(DATA.subject || '').toLowerCase().replace(/\\s+/g, '_');
+          const chMatch = String(DATA.chapter || '').trim().match(/^(\\d+)/);
+          const chNum = chMatch ? chMatch[1].padStart(2, '0') : '00';
           const encSub = encodeURIComponent(DATA.subject);
           const encCh = encodeURIComponent(DATA.chapter);
           const encPath = clean.split('/').map(encodeURIComponent).join('/');
-          const localSrc = 'file:///android_asset/flutter_assets/assets/qb-images/' + encSub + '/' + encCh + '/' + encPath;
+          const localSrc = 'file:///android_asset/flutter_assets/assets/qb-images/' + encodeURIComponent(subSlug + '_' + chNum + '_' + fileName);
           const webSrc = 'https://ultra10th.in/qb-images/' + encSub + '/' + encCh + '/' + encPath;
           return '<img class="diagram" src="' + localSrc + '" alt="' + escapeHtml(alt || 'Diagram') + '" onerror="this.onerror=null;this.src=\\'' + webSrc + '\\';" />';
         });
