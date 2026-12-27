@@ -1479,10 +1479,32 @@ class _CatalogState extends State<Catalog> {
   late Stream<QuerySnapshot<Data>> feed = subscribe();
   Stream<QuerySnapshot<Data>> subscribe() =>
       FirebaseFirestore.instance.collection(section).snapshots();
+  late final Stream<DocumentSnapshot<Data>> _sampleConfig = FirebaseFirestore
+      .instance
+      .collection('app_config')
+      .doc('sample_papers')
+      .snapshots();
+  List<String> _configuredSampleYears = samplePaperYears;
+  StreamSubscription<DocumentSnapshot<Data>>? _sampleConfigSub;
   final search = TextEditingController();
 
   @override
+  void initState() {
+    super.initState();
+    _sampleConfigSub = _sampleConfig.listen((snap) {
+      final yrs = (snap.data()?['years'] as List?)
+          ?.map((e) => e.toString().trim())
+          .where((e) => e.isNotEmpty)
+          .toList();
+      if (yrs != null && yrs.isNotEmpty && mounted) {
+        setState(() => _configuredSampleYears = yrs);
+      }
+    });
+  }
+
+  @override
   void dispose() {
+    _sampleConfigSub?.cancel();
     search.dispose();
     super.dispose();
   }
@@ -1588,7 +1610,7 @@ class _CatalogState extends State<Catalog> {
             .toList();
         final sampleYears = showSampleYears
             ? ({
-                ...samplePaperYears,
+                ..._configuredSampleYears,
                 ...baseVisible
                     .map((d) => (d.data()['year'] ?? d.data()['chapter'] ?? '').toString().trim())
                     .where((y) => y.isNotEmpty),
