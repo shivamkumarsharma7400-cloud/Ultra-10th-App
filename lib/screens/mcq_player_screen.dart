@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../models/mcq_test_model.dart';
+import '../widgets/math_text.dart';
 import 'test_result_screen.dart';
 
 class McqPlayerScreen extends StatefulWidget {
@@ -454,8 +455,10 @@ class _McqPlayerScreenState extends State<McqPlayerScreen> {
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(color: const Color(0xFFDEDEDE)),
                         ),
-                        child: Text(
+                        child: MathText(
                           currentQ.question,
+                          subject: widget.test.subject,
+                          chapter: widget.test.chapter,
                           style: GoogleFonts.plusJakartaSans(
                             fontSize: 16,
                             fontWeight: FontWeight.w700,
@@ -530,8 +533,10 @@ class _McqPlayerScreenState extends State<McqPlayerScreen> {
                                   const SizedBox(width: 14),
                                   // Option Text
                                   Expanded(
-                                    child: Text(
+                                    child: MathText(
                                       currentQ.options[optIndex],
+                                      subject: widget.test.subject,
+                                      chapter: widget.test.chapter,
                                       style: TextStyle(
                                         color: const Color(0xFF111111),
                                         fontSize: 14,

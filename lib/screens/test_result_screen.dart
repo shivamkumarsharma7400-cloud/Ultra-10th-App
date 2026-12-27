@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../models/mcq_test_model.dart';
+import '../widgets/math_text.dart';
 import 'mcq_player_screen.dart';
 
 class TestResultScreen extends StatelessWidget {
@@ -312,8 +313,10 @@ class TestResultScreen extends StatelessWidget {
                       const SizedBox(height: 12),
 
                       // Question Text
-                      Text(
+                      MathText(
                         q.question,
+                        subject: test.subject,
+                        chapter: test.chapter,
                         style: GoogleFonts.plusJakartaSans(
                           fontSize: 15,
                           fontWeight: FontWeight.w700,
@@ -365,8 +368,11 @@ class TestResultScreen extends StatelessWidget {
                                 ),
                               ),
                               Expanded(
-                                child: Text(
+                                child: MathText(
                                   q.options[optIdx],
+                                  subject: test.subject,
+                                  chapter: test.chapter,
+                                  backgroundColor: optBg,
                                   style: TextStyle(
                                     fontSize: 13,
                                     fontWeight: isCorrectChoice || isStudentChoice ? FontWeight.w600 : FontWeight.normal,
@@ -408,8 +414,11 @@ class TestResultScreen extends StatelessWidget {
                                       ),
                                     ),
                                     const SizedBox(height: 2),
-                                    Text(
+                                    MathText(
                                       q.explanation,
+                                      subject: test.subject,
+                                      chapter: test.chapter,
+                                      backgroundColor: const Color(0xFFF7F7F7),
                                       style: const TextStyle(
                                         color: Color(0xFF606060),
                                         fontSize: 12,
