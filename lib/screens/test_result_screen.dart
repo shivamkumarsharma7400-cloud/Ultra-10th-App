@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../models/mcq_test_model.dart';
+import '../services/local_store.dart';
 import '../widgets/math_text.dart';
 import 'mcq_player_screen.dart';
 
-class TestResultScreen extends StatelessWidget {
+class TestResultScreen extends StatefulWidget {
   final McqTest test;
   final Map<int, int> selectedAnswers;
   final int timeTakenSeconds;
@@ -15,6 +16,33 @@ class TestResultScreen extends StatelessWidget {
     required this.selectedAnswers,
     required this.timeTakenSeconds,
   });
+
+  @override
+  State<TestResultScreen> createState() => _TestResultScreenState();
+}
+
+class _TestResultScreenState extends State<TestResultScreen> {
+  McqTest get test => widget.test;
+  Map<int, int> get selectedAnswers => widget.selectedAnswers;
+  int get timeTakenSeconds => widget.timeTakenSeconds;
+
+  @override
+  void initState() {
+    super.initState();
+    int correct = 0;
+    for (int i = 0; i < test.questions.length; i++) {
+      if (selectedAnswers[i] == test.questions[i].correctOption) {
+        correct++;
+      }
+    }
+    LocalStore.saveMcqResult(
+      testId: test.id,
+      title: test.title,
+      subject: test.subject,
+      score: correct,
+      total: test.questions.length,
+    );
+  }
 
   String _formatTime(int seconds) {
     final mins = seconds ~/ 60;

@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import '../models/user_model.dart';
 import '../models/catalog.dart';
+import '../services/local_store.dart';
 import 'reader.dart';
 
 Future<bool> confirm(
@@ -38,91 +39,288 @@ class Account extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) => ListView(
-    padding: const EdgeInsets.all(16),
-    children: [
-      if (user != null)
-        Card(
-          elevation: 0,
-          color: Colors.white,
-          child: ListTile(
-            leading: const Icon(Icons.person_outline),
-            title: Text(user!.name),
-            subtitle: Text(
-              [
-                user!.email,
-                user!.mobile,
-                user!.isAdmin ? 'Admin' : 'Student',
-              ].where((s) => s.isNotEmpty).join('\n'),
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 36),
+      children: [
+        // Clean Profile Header Card
+        Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: const Color(0xFFE5E5E5)),
+          ),
+          child: user != null
+              ? Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 28,
+                      backgroundColor: const Color(0xFF111111),
+                      foregroundColor: Colors.white,
+                      child: Text(
+                        (user!.name.isNotEmpty ? user!.name[0] : 'S').toUpperCase(),
+                        style: const TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            user!.name,
+                            style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF111111),
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          if (user!.email.isNotEmpty || user!.mobile.isNotEmpty)
+                            Text(
+                              user!.email.isNotEmpty ? user!.email : user!.mobile,
+                              style: const TextStyle(
+                                fontSize: 13.5,
+                                color: Color(0xFF666666),
+                              ),
+                            ),
+                          const SizedBox(height: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF3F4F6),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              user!.isAdmin ? 'Admin' : 'Class 10 Student',
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFF111111),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                )
+              : Column(
+                  children: [
+                    const Icon(
+                      Icons.person_outline_rounded,
+                      size: 40,
+                      color: Color(0xFF111111),
+                    ),
+                    const SizedBox(height: 10),
+                    const Text(
+                      'Sign in to sync your study access',
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF111111),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton(
+                        onPressed: onLogin,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFF111111),
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        child: const Text('Sign in / Create account'),
+                      ),
+                    ),
+                  ],
+                ),
+        ),
+        const SizedBox(height: 14),
+
+        // Local Study Summary (Offline PDFs + Attempted MCQs)
+        ValueListenableBuilder<int>(
+          valueListenable: LocalStore.revision,
+          builder: (context, _, _) => FutureBuilder<List<dynamic>>(
+            future: Future.wait([
+              LocalStore.getOfflineDocs(),
+              LocalStore.getAllMcqResults(),
+            ]),
+            builder: (context, snap) {
+              final offlineCount =
+                  snap.hasData ? (snap.data![0] as List).length : 0;
+              final mcqCount =
+                  snap.hasData ? (snap.data![1] as Map).length : 0;
+              return Row(
+                children: [
+                  Expanded(
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const OfflineDownloadsScreen(),
+                        ),
+                      ),
+                      child: Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: const Color(0xFFE5E5E5)),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Icon(
+                              Icons.offline_pin_rounded,
+                              size: 20,
+                              color: Color(0xFF15803D),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              '$offlineCount',
+                              style: const TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.w800,
+                                color: Color(0xFF111111),
+                              ),
+                            ),
+                            const Text(
+                              'Offline PDFs',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: Color(0xFF666666),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: const Color(0xFFE5E5E5)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Icon(
+                            Icons.quiz_outlined,
+                            size: 20,
+                            color: Color(0xFF111111),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            '$mcqCount',
+                            style: const TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF111111),
+                            ),
+                          ),
+                          const Text(
+                            'Tests Attempted',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: Color(0xFF666666),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 14),
+
+        // Essential Links Only
+        Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: const Color(0xFFE5E5E5)),
+          ),
+          child: Column(
+            children: [
+              ListTile(
+                leading: const Icon(Icons.offline_pin_outlined, color: Color(0xFF111111)),
+                title: const Text('Offline Downloads', style: TextStyle(fontWeight: FontWeight.w600)),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const OfflineDownloadsScreen(),
+                  ),
+                ),
+              ),
+              const Divider(height: 1, color: Color(0xFFEEEEEE)),
+              ListTile(
+                leading: const Icon(Icons.mail_outline, color: Color(0xFF111111)),
+                title: const Text('Contact support', style: TextStyle(fontWeight: FontWeight.w600)),
+                subtitle: const Text('ultratenth@gmail.com'),
+                onTap: () => openLink(context, 'mailto:ultratenth@gmail.com'),
+              ),
+              const Divider(height: 1, color: Color(0xFFEEEEEE)),
+              ListTile(
+                leading: const Icon(Icons.policy_outlined, color: Color(0xFF111111)),
+                title: const Text('Privacy policy', style: TextStyle(fontWeight: FontWeight.w600)),
+                onTap: () => openLink(context, 'https://ultra10th.in/#privacy'),
+              ),
+              const Divider(height: 1, color: Color(0xFFEEEEEE)),
+              ListTile(
+                leading: const Icon(Icons.person_remove_outlined, color: Color(0xFF111111)),
+                title: const Text('Request account deletion', style: TextStyle(fontWeight: FontWeight.w600)),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => DeletionForm(user: user)),
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (user != null) ...[
+          const SizedBox(height: 16),
+          SizedBox(
+            height: 48,
+            child: OutlinedButton.icon(
+              onPressed: onLogout,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: const Color(0xFF111111),
+                side: const BorderSide(color: Color(0xFFD4D4D4)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              icon: const Icon(Icons.logout_rounded),
+              label: const Text(
+                'Sign out',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
             ),
           ),
-        )
-      else
-        FilledButton(
-          onPressed: onLogin,
-          child: const Text('Sign in or create an account'),
-        ),
-      ListTile(
-        leading: const Icon(Icons.video_library_outlined),
-        title: const Text('YouTube classroom'),
-        onTap: () => openLink(context, 'https://www.youtube.com/@ultra_10th'),
-      ),
-      ListTile(
-        leading: const Icon(Icons.language),
-        title: const Text('Ultra 10th website'),
-        onTap: () => openLink(context, 'https://ultra10th.in'),
-      ),
-      const Divider(),
-      const Padding(
-        padding: EdgeInsets.all(14),
-        child: Text(
-          'Common questions',
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-        ),
-      ),
-      for (final faq in const {
-        'How do I start a test?':
-            'Sign in, tap MCQ and select your chapter. Start the timer when ready. Review answers and explanations after submitting.',
-        'Are these resources free?':
-            'Yes. Class 10 notes, chapter tests and cartoon lessons are free.',
-        'How do I create an account?':
-            'Select Sign up on the sign-in screen and register with your email or phone. You can also continue with Google.',
-        'Missing a chapter or found a mistake?':
-            'Email ultratenth@gmail.com with the subject and chapter.',
-      }.entries)
-        ExpansionTile(
-          title: Text(faq.key),
-          expandedCrossAxisAlignment: CrossAxisAlignment.start,
-          childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-          children: [Text(faq.value)],
-        ),
-      ListTile(
-        leading: const Icon(Icons.mail_outline),
-        title: const Text('Contact support'),
-        subtitle: const Text('ultratenth@gmail.com'),
-        onTap: () => openLink(context, 'mailto:ultratenth@gmail.com'),
-      ),
-      ListTile(
-        leading: const Icon(Icons.policy_outlined),
-        title: const Text('Privacy policy'),
-        onTap: () => openLink(context, 'https://ultra10th.in/#privacy'),
-      ),
-      ListTile(
-        leading: const Icon(Icons.person_remove_outlined),
-        title: const Text('Request account deletion'),
-        onTap: () => Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => DeletionForm(user: user)),
-        ),
-      ),
-      if (user != null)
-        OutlinedButton.icon(
-          onPressed: onLogout,
-          icon: const Icon(Icons.logout),
-          label: const Text('Sign out'),
-        ),
-    ],
-  );
+        ],
+      ],
+    );
+  }
 }
 
 class DeletionForm extends StatefulWidget {

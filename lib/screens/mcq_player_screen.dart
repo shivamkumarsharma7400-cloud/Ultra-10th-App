@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../models/mcq_test_model.dart';
@@ -17,6 +18,7 @@ class McqPlayerScreen extends StatefulWidget {
 class _McqPlayerScreenState extends State<McqPlayerScreen> {
   int _currentIndex = 0;
   final Map<int, int> _selectedAnswers = {}; // { qIndex: optIndex }
+  late List<McqQuestion> _questions;
   late int _timeLeftSeconds;
   int _timeTakenSeconds = 0;
   Timer? _timer;
@@ -24,8 +26,25 @@ class _McqPlayerScreenState extends State<McqPlayerScreen> {
   @override
   void initState() {
     super.initState();
+    _questions = List<McqQuestion>.from(widget.test.questions);
     _timeLeftSeconds = widget.test.durationMinutes * 60;
     _startTimer();
+  }
+
+  void _shuffleNow() {
+    setState(() {
+      _questions.shuffle(Random());
+      _selectedAnswers.clear();
+      _currentIndex = 0;
+    });
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text('Questions shuffled!'),
+          duration: Duration(seconds: 2),
+        ),
+      );
   }
 
   void _startTimer() {
@@ -92,7 +111,7 @@ class _McqPlayerScreenState extends State<McqPlayerScreen> {
                   ),
                 ),
                 Text(
-                  '${_selectedAnswers.length} of ${widget.test.questions.length} Attempted',
+                  '${_selectedAnswers.length} of ${_questions.length} Attempted',
                   style: const TextStyle(
                     color: Color(0xFF606060),
                     fontSize: 13,
@@ -105,7 +124,7 @@ class _McqPlayerScreenState extends State<McqPlayerScreen> {
             Wrap(
               spacing: 10,
               runSpacing: 10,
-              children: List.generate(widget.test.questions.length, (index) {
+              children: List.generate(_questions.length, (index) {
                 final isAnswered = _selectedAnswers.containsKey(index);
                 final isCurrent = index == _currentIndex;
 
@@ -156,7 +175,7 @@ class _McqPlayerScreenState extends State<McqPlayerScreen> {
   }
 
   void _confirmSubmit() {
-    final total = widget.test.questions.length;
+    final total = _questions.length;
     final attempted = _selectedAnswers.length;
     final unattempted = total - attempted;
 
@@ -268,7 +287,14 @@ class _McqPlayerScreenState extends State<McqPlayerScreen> {
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(
         builder: (_) => TestResultScreen(
-          test: widget.test,
+          test: McqTest(
+            id: widget.test.id,
+            title: widget.test.title,
+            subject: widget.test.subject,
+            chapter: widget.test.chapter,
+            durationMinutes: widget.test.durationMinutes,
+            questions: _questions,
+          ),
           selectedAnswers: _selectedAnswers,
           timeTakenSeconds: _timeTakenSeconds,
         ),
@@ -319,7 +345,7 @@ class _McqPlayerScreenState extends State<McqPlayerScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (widget.test.questions.isEmpty) {
+    if (_questions.isEmpty) {
       return Scaffold(
         backgroundColor: const Color(0xFFF7F7F7),
         appBar: AppBar(
@@ -332,9 +358,9 @@ class _McqPlayerScreenState extends State<McqPlayerScreen> {
       );
     }
 
-    final currentQ = widget.test.questions[_currentIndex];
+    final currentQ = _questions[_currentIndex];
     final isLowTime = _timeLeftSeconds < 120;
-    final totalQuestions = widget.test.questions.length;
+    final totalQuestions = _questions.length;
 
     return WillPopScope(
       onWillPop: _handleExitAttempt,
@@ -389,6 +415,11 @@ class _McqPlayerScreenState extends State<McqPlayerScreen> {
                   ),
                 ],
               ),
+            ),
+            IconButton(
+              icon: const Icon(Icons.shuffle_rounded, color: Color(0xFF111111)),
+              tooltip: 'Shuffle Questions',
+              onPressed: _shuffleNow,
             ),
             IconButton(
               icon: const Icon(Icons.grid_view_rounded, color: Color(0xFF111111)),

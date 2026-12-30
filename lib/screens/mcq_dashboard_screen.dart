@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../models/mcq_test_model.dart';
+import '../services/local_store.dart';
 import 'mcq_player_screen.dart';
 
 void showTestIntro(BuildContext context, McqTest test) {
+  bool shuffleQuestions = false;
   showModalBottomSheet(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
-    builder: (ctx) => SafeArea(
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setSheetState) => SafeArea(
       child: SingleChildScrollView(
         child: Container(
           padding: const EdgeInsets.all(24),
@@ -134,7 +137,36 @@ void showTestIntro(BuildContext context, McqTest test) {
               _buildGuideline('Auto-submits when time reaches 00:00.'),
               _buildGuideline('Detailed solutions shown after completion.'),
 
-              const SizedBox(height: 24),
+              const SizedBox(height: 12),
+              Container(
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF7F7F7),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFE5E5E5)),
+                ),
+                child: SwitchListTile(
+                  dense: true,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+                  secondary: const Icon(Icons.shuffle_rounded, color: Color(0xFF111111)),
+                  title: const Text(
+                    'Shuffle Questions',
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF111111),
+                    ),
+                  ),
+                  subtitle: const Text(
+                    'Randomize question order for fresh practice',
+                    style: TextStyle(fontSize: 11.5, color: Color(0xFF606060)),
+                  ),
+                  activeThumbColor: const Color(0xFF111111),
+                  value: shuffleQuestions,
+                  onChanged: (v) => setSheetState(() => shuffleQuestions = v),
+                ),
+              ),
+
+              const SizedBox(height: 20),
 
               // Start button (Solid Black CTA)
               SizedBox(
@@ -142,10 +174,27 @@ void showTestIntro(BuildContext context, McqTest test) {
                 height: 50,
                 child: ElevatedButton(
                   onPressed: () {
+                    final activeTest = shuffleQuestions
+                        ? McqTest(
+                            id: test.id,
+                            title: test.title,
+                            subject: test.subject,
+                            chapter: test.chapter,
+                            durationMinutes: test.durationMinutes,
+                            questions: List<McqQuestion>.from(test.questions)..shuffle(),
+                          )
+                        : test;
+                    LocalStore.recordActivity({
+                      'id': test.id,
+                      'kind': 'mcq',
+                      'title': test.title,
+                      'subject': test.subject,
+                      'chapter': test.chapter,
+                    });
                     Navigator.pop(ctx);
                     Navigator.of(context).push(
                       MaterialPageRoute(
-                        builder: (_) => McqPlayerScreen(test: test),
+                        builder: (_) => McqPlayerScreen(test: activeTest),
                       ),
                     );
                   },
@@ -167,6 +216,7 @@ void showTestIntro(BuildContext context, McqTest test) {
             ],
           ),
         ),
+      ),
       ),
     ),
   );

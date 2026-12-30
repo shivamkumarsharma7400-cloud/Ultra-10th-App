@@ -8,6 +8,7 @@ import '../models/chapters.dart';
 import '../models/mcq_test_model.dart';
 import '../models/user_model.dart';
 import '../services/firebase_service.dart';
+import '../services/local_store.dart';
 import '../services/widget_sync.dart';
 import '../widgets/study_art.dart';
 import 'account.dart';
@@ -323,170 +324,29 @@ class _StudyHubState extends State<StudyHub> {
         onLogout: logout,
         onLogin: login,
       ),
-      body: Stack(
+      body: IndexedStack(
+        index: safeIndex,
         children: [
-          IndexedStack(
-            index: safeIndex,
-            children: [
-              for (final tab in tabsForUser)
-                if (tab == 'home')
-                  _HomeDashboard(
-                    user: user,
-                    onLogin: user == null ? login : null,
-                    onOpenCategory: _openCategory,
-                  )
-                else if (tab == tests)
-                  _McqSubjectListScreen(
-                    onOpenSubject: (subject) => _openCategory(
-                      tests,
-                      subject: subject.name,
-                      title: '${subject.name} MCQ Tests',
-                    ),
-                  )
-                else if (tab == 'account')
-                  Account(user: user, onLogout: logout, onLogin: login)
-                else
-                  Catalog(section: tab, onLogin: user == null ? login : null),
-            ],
-          ),
-          Positioned(
-            left: 14,
-            right: 14,
-            bottom: 12,
-            child: _FloatingPillNav(
-              selectedIndex: safeIndex,
-              hasNotices: hasNotices,
-              isGuest: user == null,
-              onSelected: _switchTab,
-            ),
-          ),
+          for (final tab in tabsForUser)
+            if (tab == 'home')
+              _HomeDashboard(
+                user: user,
+                onLogin: user == null ? login : null,
+                onOpenCategory: _openCategory,
+              )
+            else if (tab == tests)
+              _McqSubjectListScreen(
+                onOpenSubject: (subject) => _openCategory(
+                  tests,
+                  subject: subject.name,
+                  title: '${subject.name} MCQ Tests',
+                ),
+              )
+            else if (tab == 'account')
+              Account(user: user, onLogout: logout, onLogin: login)
+            else
+              Catalog(section: tab, onLogin: user == null ? login : null),
         ],
-      ),
-    );
-  }
-}
-
-class _FloatingPillNav extends StatelessWidget {
-  final int selectedIndex;
-  final bool hasNotices;
-  final bool isGuest;
-  final ValueChanged<int> onSelected;
-
-  const _FloatingPillNav({
-    required this.selectedIndex,
-    required this.hasNotices,
-    required this.isGuest,
-    required this.onSelected,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final items = <_NavItem>[
-      const _NavItem(Icons.home_outlined, Icons.home_rounded, 'Home'),
-      const _NavItem(Icons.quiz_outlined, Icons.quiz_rounded, 'MCQ'),
-      if (hasNotices)
-        const _NavItem(Icons.campaign_outlined, Icons.campaign_rounded, 'Notices'),
-      _NavItem(
-        Icons.person_outline_rounded,
-        Icons.person_rounded,
-        isGuest ? 'Help' : 'Account',
-      ),
-    ];
-
-    return SafeArea(
-      top: false,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
-        decoration: BoxDecoration(
-          color: const Color(0xFF0D0D0D),
-          borderRadius: BorderRadius.circular(999),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.25),
-              blurRadius: 22,
-              offset: const Offset(0, 10),
-            ),
-          ],
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            for (int i = 0; i < items.length; i++)
-              Expanded(
-                flex: i == selectedIndex ? 2 : 1,
-                child: _PillNavButton(
-                  item: items[i],
-                  active: i == selectedIndex,
-                  onTap: () => onSelected(i),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _NavItem {
-  final IconData icon;
-  final IconData activeIcon;
-  final String label;
-  const _NavItem(this.icon, this.activeIcon, this.label);
-}
-
-class _PillNavButton extends StatelessWidget {
-  final _NavItem item;
-  final bool active;
-  final VoidCallback onTap;
-
-  const _PillNavButton({
-    required this.item,
-    required this.active,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(999),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          curve: Curves.easeOutCubic,
-          height: 46,
-          padding: EdgeInsets.symmetric(horizontal: active ? 14 : 6),
-          decoration: BoxDecoration(
-            color: active ? const Color(0xFF262626) : Colors.transparent,
-            borderRadius: BorderRadius.circular(999),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                active ? item.activeIcon : item.icon,
-                size: 21,
-                color: active ? Colors.white : Colors.white70,
-              ),
-              if (active) ...[
-                const SizedBox(width: 7),
-                Flexible(
-                  child: Text(
-                    item.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
-                    ),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
       ),
     );
   }
@@ -804,6 +664,19 @@ class _AppMenuDrawer extends StatelessWidget {
                       onTap: onOpenAdmin!,
                     ),
                   _DrawerTile(
+                    icon: Icons.offline_pin_outlined,
+                    label: 'Offline Downloads',
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const OfflineDownloadsScreen(),
+                        ),
+                      );
+                    },
+                  ),
+                  _DrawerTile(
                     icon: Icons.video_library_outlined,
                     label: 'YouTube Classroom',
                     onTap: () {
@@ -993,7 +866,7 @@ class _HomeDashboardState extends State<_HomeDashboard> {
     return ListView(
       key: const PageStorageKey('home_dashboard'),
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 98),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
       children: [
         RichText(
           maxLines: 1,
@@ -1111,6 +984,13 @@ class _HomeDashboardState extends State<_HomeDashboard> {
                 title: '${subject.shortLabel} ${shelf.title}',
               ),
             ),
+            if (shelf.category == 'videos') ...[
+              const SizedBox(height: 18),
+              _RecentActivitySection(
+                onLogin: widget.onLogin,
+                onOpenCategory: widget.onOpenCategory,
+              ),
+            ],
             const SizedBox(height: 22),
           ],
       ],
@@ -1486,7 +1366,15 @@ class _CatalogState extends State<Catalog> {
       .snapshots();
   List<String> _configuredSampleYears = samplePaperYears;
   StreamSubscription<DocumentSnapshot<Data>>? _sampleConfigSub;
+  Map<String, Map<String, dynamic>> _mcqResults = {};
   final search = TextEditingController();
+
+  void _refreshMcqResults() {
+    if (section != tests) return;
+    LocalStore.getAllMcqResults().then((map) {
+      if (mounted) setState(() => _mcqResults = map);
+    });
+  }
 
   @override
   void initState() {
@@ -1500,10 +1388,17 @@ class _CatalogState extends State<Catalog> {
         setState(() => _configuredSampleYears = yrs);
       }
     });
+    if (section == tests) {
+      _refreshMcqResults();
+      LocalStore.revision.addListener(_refreshMcqResults);
+    }
   }
 
   @override
   void dispose() {
+    if (section == tests) {
+      LocalStore.revision.removeListener(_refreshMcqResults);
+    }
     _sampleConfigSub?.cancel();
     search.dispose();
     super.dispose();
@@ -1524,6 +1419,14 @@ class _CatalogState extends State<Catalog> {
       return;
     }
     if (section == importantQuestions) {
+      LocalStore.recordActivity({
+        'id': doc.id,
+        'kind': 'important_question',
+        'title': data['title']?.toString() ?? data['chapter']?.toString() ?? 'Important Questions',
+        'subject': data['subject']?.toString() ?? '',
+        'chapter': data['chapter']?.toString() ?? '',
+        'type': data['type']?.toString() ?? 'short',
+      });
       Navigator.push(
         context,
         MaterialPageRoute(
@@ -1645,7 +1548,7 @@ class _CatalogState extends State<Catalog> {
         return ListView.builder(
           key: PageStorageKey('$section-$category-$subject'),
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 98),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
           itemCount: showSampleYears
               ? sampleYears.length + 1
               : (visible.isEmpty ? 2 : visible.length + 1),
@@ -1943,12 +1846,17 @@ class _CatalogState extends State<Catalog> {
               if (section == importantQuestions)
                 '${(data['questions'] as List?)?.length ?? 0} questions with solutions',
             ].whereType<String>().where((s) => s.isNotEmpty).join(' · ');
+            final mcqResult = section == tests ? _mcqResults[doc.id] : null;
+            final isAttempted = mcqResult != null && !widget.manage;
             return Container(
               margin: const EdgeInsets.only(bottom: 10),
               decoration: BoxDecoration(
-                color: _surface,
+                color: isAttempted ? const Color(0xFFF0FDF4) : _surface,
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: _line),
+                border: Border.all(
+                  color: isAttempted ? const Color(0xFF86EFAC) : _line,
+                  width: isAttempted ? 1.4 : 1,
+                ),
               ),
               clipBehavior: Clip.antiAlias,
               child: InkWell(
@@ -1960,6 +1868,15 @@ class _CatalogState extends State<Catalog> {
                       if (isVideo) ...[
                         _VideoThumbnail(link: data['link'] as String?),
                         const SizedBox(width: 12),
+                      ] else if (isAttempted) ...[
+                        const Padding(
+                          padding: EdgeInsets.only(right: 10),
+                          child: Icon(
+                            Icons.check_circle_rounded,
+                            color: Color(0xFF15803D),
+                            size: 24,
+                          ),
+                        ),
                       ],
                       Expanded(
                         child: Column(
@@ -1968,8 +1885,10 @@ class _CatalogState extends State<Catalog> {
                             if (meta.isNotEmpty)
                               Text(
                                 meta.join(' · '),
-                                style: const TextStyle(
-                                  color: _muted,
+                                style: TextStyle(
+                                  color: isAttempted
+                                      ? const Color(0xFF166534)
+                                      : _muted,
                                   fontSize: 11.5,
                                   fontWeight: FontWeight.w700,
                                 ),
@@ -1995,6 +1914,18 @@ class _CatalogState extends State<Catalog> {
                                   style: const TextStyle(
                                     color: _muted,
                                     fontSize: 12.5,
+                                  ),
+                                ),
+                              ),
+                            if (isAttempted)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 6),
+                                child: Text(
+                                  'Last Score: ${mcqResult['score']}/${mcqResult['total']} (${mcqResult['percentage']}%)',
+                                  style: const TextStyle(
+                                    color: Color(0xFF15803D),
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w800,
                                   ),
                                 ),
                               ),
@@ -2353,4 +2284,229 @@ String _buildImportantQuestionsHtml({
   </script>
 </body>
 </html>''';
+}
+
+
+class _RecentActivitySection extends StatelessWidget {
+  final VoidCallback? onLogin;
+  final void Function(
+    String section, {
+    String category,
+    String subject,
+    String? title,
+  })
+  onOpenCategory;
+
+  const _RecentActivitySection({
+    required this.onLogin,
+    required this.onOpenCategory,
+  });
+
+  IconData _iconFor(String kind) {
+    switch (kind) {
+      case 'video':
+        return Icons.play_circle_outline_rounded;
+      case 'mcq':
+        return Icons.quiz_outlined;
+      case 'important_question':
+        return Icons.help_outline_rounded;
+      default:
+        return Icons.description_outlined;
+    }
+  }
+
+  String _labelFor(String kind, String category) {
+    if (kind == 'video') return 'Video';
+    if (kind == 'mcq') return 'MCQ Test';
+    if (kind == 'important_question') return 'Important Qs';
+    return resourceTypes[category] ?? 'PDF / Notes';
+  }
+
+  Future<void> _resume(BuildContext context, Map<String, dynamic> item) async {
+    if (onLogin != null) {
+      onLogin!();
+      return;
+    }
+    final kind = item['kind']?.toString() ?? 'resource';
+    final id = item['id']?.toString() ?? '';
+    final subject = item['subject']?.toString() ?? '';
+    final chapter = item['chapter']?.toString() ?? '';
+    final title = item['title']?.toString() ?? '';
+    if (kind == 'video' || kind == 'resource') {
+      final link = item['link']?.toString() ?? '';
+      if (link.isNotEmpty) {
+        preview(context, {
+          'id': id,
+          'title': title,
+          'subject': subject,
+          'chapter': chapter,
+          'category': item['category']?.toString() ?? (kind == 'video' ? 'videos' : 'notes'),
+          'link': link,
+        });
+        return;
+      }
+      onOpenCategory(
+        resources,
+        category: item['category']?.toString() ?? '',
+        subject: subject,
+      );
+      return;
+    }
+    if (kind == 'mcq' && id.isNotEmpty) {
+      try {
+        final doc = await FirebaseFirestore.instance.collection(tests).doc(id).get();
+        if (doc.exists && doc.data() != null && context.mounted) {
+          final t = McqTest.fromData(doc.id, doc.data()!);
+          if (t.playable) {
+            showTestIntro(context, t);
+            return;
+          }
+        }
+      } catch (_) {}
+      if (context.mounted) {
+        onOpenCategory(tests, subject: subject, title: '$subject MCQ Tests');
+      }
+      return;
+    }
+    if (kind == 'important_question' && id.isNotEmpty) {
+      try {
+        final doc = await FirebaseFirestore.instance
+            .collection(importantQuestions)
+            .doc(id)
+            .get();
+        if (doc.exists && doc.data() != null && context.mounted) {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => ImportantQuestionsReaderScreen(data: doc.data()!),
+            ),
+          );
+          return;
+        }
+      } catch (_) {}
+      if (context.mounted) {
+        onOpenCategory(
+          importantQuestions,
+          subject: subject,
+          title: '$subject Important Questions',
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<int>(
+      valueListenable: LocalStore.revision,
+      builder: (context, _, _) {
+        return FutureBuilder<List<Map<String, dynamic>>>(
+          future: LocalStore.getRecentActivity(),
+          builder: (context, snap) {
+            final items = snap.data ?? const [];
+            if (items.isEmpty) return const SizedBox.shrink();
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.history_rounded, size: 19, color: _ink),
+                    const SizedBox(width: 6),
+                    const Text(
+                      'Recent Activity',
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                        color: _ink,
+                        letterSpacing: -0.3,
+                      ),
+                    ),
+                    const Spacer(),
+                    TextButton(
+                      onPressed: LocalStore.clearRecentActivity,
+                      style: TextButton.styleFrom(
+                        foregroundColor: _muted,
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      child: const Text(
+                        'Clear',
+                        style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                SizedBox(
+                  height: 98,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: items.length,
+                    separatorBuilder: (_, _) => const SizedBox(width: 10),
+                    itemBuilder: (context, i) {
+                      final item = items[i];
+                      final kind = item['kind']?.toString() ?? 'resource';
+                      final cat = item['category']?.toString() ?? '';
+                      return InkWell(
+                        borderRadius: BorderRadius.circular(14),
+                        onTap: () => _resume(context, item),
+                        child: Container(
+                          width: 215,
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: _surface,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: _line),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Row(
+                                children: [
+                                  Icon(_iconFor(kind), size: 16, color: _ink),
+                                  const SizedBox(width: 5),
+                                  Expanded(
+                                    child: Text(
+                                      [
+                                        _labelFor(kind, cat),
+                                        if ((item['subject']?.toString() ?? '').isNotEmpty)
+                                          item['subject'].toString(),
+                                      ].join(' · '),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w700,
+                                        color: _muted,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              Text(
+                                item['title']?.toString() ?? 'Resume',
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: _ink,
+                                  height: 1.25,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
 }
