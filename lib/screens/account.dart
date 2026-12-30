@@ -1,5 +1,7 @@
+import 'dart:io';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import '../models/user_model.dart';
 import '../models/catalog.dart';
 import '../services/local_store.dart';
@@ -28,7 +30,7 @@ Future<bool> confirm(
     ) ??
     false;
 
-class Account extends StatelessWidget {
+class Account extends StatefulWidget {
   final UserModel? user;
   final VoidCallback onLogout, onLogin;
   const Account({
@@ -39,11 +41,66 @@ class Account extends StatelessWidget {
   });
 
   @override
+  State<Account> createState() => _AccountState();
+}
+
+class _AccountState extends State<Account> {
+  String? _photoPath;
+  int _mcqCount = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.user != null && widget.user!.name.trim().isNotEmpty) {
+      LocalStore.saveDisplayName(widget.user!.name);
+    }
+    _loadLocal();
+    LocalStore.revision.addListener(_loadLocal);
+  }
+
+  @override
+  void dispose() {
+    LocalStore.revision.removeListener(_loadLocal);
+    super.dispose();
+  }
+
+  Future<void> _loadLocal() async {
+    final photo = await LocalStore.getProfilePhotoPath();
+    final mcqs = await LocalStore.getAllMcqResults();
+    if (!mounted) return;
+    setState(() {
+      _photoPath = photo;
+      _mcqCount = mcqs.length;
+    });
+  }
+
+  Future<void> _pickPhoto() async {
+    try {
+      final picked = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 600,
+        maxHeight: 600,
+        imageQuality: 85,
+      );
+      if (picked != null) {
+        await LocalStore.saveProfilePhoto(picked.path);
+        if (mounted) {
+          feedbackMessage(context, 'Profile photo updated!');
+        }
+      }
+    } catch (_) {
+      if (mounted) {
+        feedbackMessage(context, 'Could not pick photo. Please try again.');
+      }
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final user = widget.user;
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 36),
       children: [
-        // Clean Profile Header Card
         Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
@@ -54,16 +111,47 @@ class Account extends StatelessWidget {
           child: user != null
               ? Row(
                   children: [
-                    CircleAvatar(
-                      radius: 28,
-                      backgroundColor: const Color(0xFF111111),
-                      foregroundColor: Colors.white,
-                      child: Text(
-                        (user!.name.isNotEmpty ? user!.name[0] : 'S').toUpperCase(),
-                        style: const TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w800,
-                        ),
+                    GestureDetector(
+                      onTap: _pickPhoto,
+                      child: Stack(
+                        children: [
+                          CircleAvatar(
+                            radius: 32,
+                            backgroundColor: const Color(0xFF111111),
+                            foregroundColor: Colors.white,
+                            backgroundImage: _photoPath != null
+                                ? FileImage(File(_photoPath!))
+                                : null,
+                            child: _photoPath == null
+                                ? Text(
+                                    (user.name.isNotEmpty ? user.name[0] : 'S')
+                                        .toUpperCase(),
+                                    style: const TextStyle(
+                                      fontSize: 24,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  )
+                                : null,
+                          ),
+                          Positioned(
+                            right: 0,
+                            bottom: 0,
+                            child: Container(
+                              width: 24,
+                              height: 24,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF111111),
+                                shape: BoxShape.circle,
+                                border: Border.all(color: Colors.white, width: 2),
+                              ),
+                              child: const Icon(
+                                Icons.camera_alt_rounded,
+                                size: 12,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                     const SizedBox(width: 16),
@@ -72,7 +160,7 @@ class Account extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            user!.name,
+                            user.name,
                             style: const TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.w800,
@@ -80,32 +168,47 @@ class Account extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(height: 3),
-                          if (user!.email.isNotEmpty || user!.mobile.isNotEmpty)
+                          if (user.email.isNotEmpty || user.mobile.isNotEmpty)
                             Text(
-                              user!.email.isNotEmpty ? user!.email : user!.mobile,
+                              user.email.isNotEmpty ? user.email : user.mobile,
                               style: const TextStyle(
                                 fontSize: 13.5,
                                 color: Color(0xFF666666),
                               ),
                             ),
                           const SizedBox(height: 6),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFF3F4F6),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              user!.isAdmin ? 'Admin' : 'Class 10 Student',
-                              style: const TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w700,
-                                color: Color(0xFF111111),
+                          Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFF3F4F6),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  user.isAdmin ? 'Admin' : 'Class 10 Student',
+                                  style: const TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF111111),
+                                  ),
+                                ),
                               ),
-                            ),
+                              if (_mcqCount > 0) ...[
+                                const SizedBox(width: 8),
+                                Text(
+                                  '$_mcqCount tests done',
+                                  style: const TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: Color(0xFF15803D),
+                                  ),
+                                ),
+                              ],
+                            ],
                           ),
                         ],
                       ),
@@ -132,7 +235,7 @@ class Account extends StatelessWidget {
                     SizedBox(
                       width: double.infinity,
                       child: FilledButton(
-                        onPressed: onLogin,
+                        onPressed: widget.onLogin,
                         style: FilledButton.styleFrom(
                           backgroundColor: const Color(0xFF111111),
                           foregroundColor: Colors.white,
@@ -146,113 +249,45 @@ class Account extends StatelessWidget {
                   ],
                 ),
         ),
-        const SizedBox(height: 14),
-
-        // Local Study Summary (Offline PDFs + Attempted MCQs)
-        ValueListenableBuilder<int>(
-          valueListenable: LocalStore.revision,
-          builder: (context, _, _) => FutureBuilder<List<dynamic>>(
-            future: Future.wait([
-              LocalStore.getOfflineDocs(),
-              LocalStore.getAllMcqResults(),
-            ]),
-            builder: (context, snap) {
-              final offlineCount =
-                  snap.hasData ? (snap.data![0] as List).length : 0;
-              final mcqCount =
-                  snap.hasData ? (snap.data![1] as Map).length : 0;
-              return Row(
-                children: [
-                  Expanded(
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(14),
-                      onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => const OfflineDownloadsScreen(),
-                        ),
-                      ),
-                      child: Container(
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: const Color(0xFFE5E5E5)),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Icon(
-                              Icons.offline_pin_rounded,
-                              size: 20,
-                              color: Color(0xFF15803D),
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              '$offlineCount',
-                              style: const TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.w800,
-                                color: Color(0xFF111111),
-                              ),
-                            ),
-                            const Text(
-                              'Offline PDFs',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: Color(0xFF666666),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
+        if (user != null) ...[
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: _pickPhoto,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFF111111),
+                    side: const BorderSide(color: Color(0xFFD4D4D4)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
                     ),
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: const Color(0xFFE5E5E5)),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Icon(
-                            Icons.quiz_outlined,
-                            size: 20,
-                            color: Color(0xFF111111),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            '$mcqCount',
-                            style: const TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.w800,
-                              color: Color(0xFF111111),
-                            ),
-                          ),
-                          const Text(
-                            'Tests Attempted',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: Color(0xFF666666),
-                            ),
-                          ),
-                        ],
-                      ),
+                  icon: const Icon(Icons.photo_camera_outlined, size: 18),
+                  label: Text(
+                    _photoPath == null ? 'Add profile photo' : 'Change photo',
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ),
+              if (_photoPath != null) ...[
+                const SizedBox(width: 8),
+                OutlinedButton(
+                  onPressed: LocalStore.removeProfilePhoto,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFFDC2626),
+                    side: const BorderSide(color: Color(0xFFFECACA)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
                     ),
                   ),
-                ],
-              );
-            },
+                  child: const Text('Remove'),
+                ),
+              ],
+            ],
           ),
-        ),
+        ],
         const SizedBox(height: 14),
-
-        // Essential Links Only
         Container(
           decoration: BoxDecoration(
             color: Colors.white,
@@ -261,18 +296,6 @@ class Account extends StatelessWidget {
           ),
           child: Column(
             children: [
-              ListTile(
-                leading: const Icon(Icons.offline_pin_outlined, color: Color(0xFF111111)),
-                title: const Text('Offline Downloads', style: TextStyle(fontWeight: FontWeight.w600)),
-                trailing: const Icon(Icons.chevron_right_rounded),
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const OfflineDownloadsScreen(),
-                  ),
-                ),
-              ),
-              const Divider(height: 1, color: Color(0xFFEEEEEE)),
               ListTile(
                 leading: const Icon(Icons.mail_outline, color: Color(0xFF111111)),
                 title: const Text('Contact support', style: TextStyle(fontWeight: FontWeight.w600)),
@@ -302,7 +325,7 @@ class Account extends StatelessWidget {
           SizedBox(
             height: 48,
             child: OutlinedButton.icon(
-              onPressed: onLogout,
+              onPressed: widget.onLogout,
               style: OutlinedButton.styleFrom(
                 foregroundColor: const Color(0xFF111111),
                 side: const BorderSide(color: Color(0xFFD4D4D4)),

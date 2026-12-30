@@ -664,19 +664,6 @@ class _AppMenuDrawer extends StatelessWidget {
                       onTap: onOpenAdmin!,
                     ),
                   _DrawerTile(
-                    icon: Icons.offline_pin_outlined,
-                    label: 'Offline Downloads',
-                    onTap: () {
-                      Navigator.pop(context);
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => const OfflineDownloadsScreen(),
-                        ),
-                      );
-                    },
-                  ),
-                  _DrawerTile(
                     icon: Icons.video_library_outlined,
                     label: 'YouTube Classroom',
                     onTap: () {
@@ -1837,8 +1824,28 @@ class _CatalogState extends State<Catalog> {
                   DateTime.fromMillisecondsSinceEpoch(timeOf(data)),
                 ),
             ];
+            final rawTitle = (data['title']?.toString() ?? '').trim();
+            final displayTitle = section == tests
+                ? rawTitle
+                    .replaceAll(
+                      RegExp(r'\s*[-–—]?\s*MCQ Practice Test\s*$', caseSensitive: false),
+                      '',
+                    )
+                    .trim()
+                : section == importantQuestions
+                ? rawTitle
+                    .replaceAll(
+                      RegExp(
+                        r'\s*\((?:Short Type|Long Answer(?: Type)?)\s+Questions?\)\s*$',
+                        caseSensitive: false,
+                      ),
+                      '',
+                    )
+                    .trim()
+                : rawTitle;
             final details = [
-              data['chapter'],
+              if (section != tests && section != importantQuestions)
+                data['chapter'],
               data['description'],
               data['message'],
               if (section == tests)
@@ -1895,7 +1902,7 @@ class _CatalogState extends State<Catalog> {
                               ),
                             const SizedBox(height: 4),
                             Text(
-                              data['title'] ?? '',
+                              displayTitle.isNotEmpty ? displayTitle : (data['chapter']?.toString() ?? ''),
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
@@ -2287,7 +2294,8 @@ String _buildImportantQuestionsHtml({
 }
 
 
-class _RecentActivitySection extends StatelessWidget {
+
+class _RecentActivitySection extends StatefulWidget {
   final VoidCallback? onLogin;
   final void Function(
     String section, {
@@ -2302,16 +2310,61 @@ class _RecentActivitySection extends StatelessWidget {
     required this.onOpenCategory,
   });
 
+  @override
+  State<_RecentActivitySection> createState() => _RecentActivitySectionState();
+}
+
+class _RecentActivitySectionState extends State<_RecentActivitySection>
+    with AutomaticKeepAliveClientMixin {
+  final ScrollController _railController = ScrollController();
+  List<Map<String, dynamic>> _items = const [];
+
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+    LocalStore.revision.addListener(_load);
+  }
+
+  @override
+  void dispose() {
+    LocalStore.revision.removeListener(_load);
+    _railController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    final list = await LocalStore.getRecentActivity();
+    if (!mounted) return;
+    setState(() => _items = list);
+  }
+
   IconData _iconFor(String kind) {
     switch (kind) {
       case 'video':
-        return Icons.play_circle_outline_rounded;
+        return Icons.play_arrow_rounded;
       case 'mcq':
         return Icons.quiz_outlined;
       case 'important_question':
-        return Icons.help_outline_rounded;
+        return Icons.menu_book_rounded;
       default:
         return Icons.description_outlined;
+    }
+  }
+
+  Color _accentFor(String kind) {
+    switch (kind) {
+      case 'video':
+        return const Color(0xFFDC2626);
+      case 'mcq':
+        return const Color(0xFF15803D);
+      case 'important_question':
+        return const Color(0xFF2563EB);
+      default:
+        return const Color(0xFF111111);
     }
   }
 
@@ -2319,12 +2372,31 @@ class _RecentActivitySection extends StatelessWidget {
     if (kind == 'video') return 'Video';
     if (kind == 'mcq') return 'MCQ Test';
     if (kind == 'important_question') return 'Important Qs';
-    return resourceTypes[category] ?? 'PDF / Notes';
+    return resourceTypes[category] ?? 'Notes';
+  }
+
+  String _cleanTitle(String raw, String kind) {
+    var t = raw.trim();
+    if (kind == 'mcq') {
+      t = t.replaceAll(
+        RegExp(r'\s*[-–—]?\s*MCQ Practice Test\s*$', caseSensitive: false),
+        '',
+      );
+    } else if (kind == 'important_question') {
+      t = t.replaceAll(
+        RegExp(
+          r'\s*\((?:Short Type|Long Answer(?: Type)?)\s+Questions?\)\s*$',
+          caseSensitive: false,
+        ),
+        '',
+      );
+    }
+    return t.trim();
   }
 
   Future<void> _resume(BuildContext context, Map<String, dynamic> item) async {
-    if (onLogin != null) {
-      onLogin!();
+    if (widget.onLogin != null) {
+      widget.onLogin!();
       return;
     }
     final kind = item['kind']?.toString() ?? 'resource';
@@ -2340,12 +2412,13 @@ class _RecentActivitySection extends StatelessWidget {
           'title': title,
           'subject': subject,
           'chapter': chapter,
-          'category': item['category']?.toString() ?? (kind == 'video' ? 'videos' : 'notes'),
+          'category':
+              item['category']?.toString() ?? (kind == 'video' ? 'videos' : 'notes'),
           'link': link,
         });
         return;
       }
-      onOpenCategory(
+      widget.onOpenCategory(
         resources,
         category: item['category']?.toString() ?? '',
         subject: subject,
@@ -2364,7 +2437,7 @@ class _RecentActivitySection extends StatelessWidget {
         }
       } catch (_) {}
       if (context.mounted) {
-        onOpenCategory(tests, subject: subject, title: '$subject MCQ Tests');
+        widget.onOpenCategory(tests, subject: subject, title: '$subject MCQ Tests');
       }
       return;
     }
@@ -2385,7 +2458,7 @@ class _RecentActivitySection extends StatelessWidget {
         }
       } catch (_) {}
       if (context.mounted) {
-        onOpenCategory(
+        widget.onOpenCategory(
           importantQuestions,
           subject: subject,
           title: '$subject Important Questions',
@@ -2396,117 +2469,160 @@ class _RecentActivitySection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<int>(
-      valueListenable: LocalStore.revision,
-      builder: (context, _, _) {
-        return FutureBuilder<List<Map<String, dynamic>>>(
-          future: LocalStore.getRecentActivity(),
-          builder: (context, snap) {
-            final items = snap.data ?? const [];
-            if (items.isEmpty) return const SizedBox.shrink();
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    const Icon(Icons.history_rounded, size: 19, color: _ink),
-                    const SizedBox(width: 6),
-                    const Text(
-                      'Recent Activity',
-                      style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w800,
-                        color: _ink,
-                        letterSpacing: -0.3,
+    super.build(context);
+    if (_items.isEmpty) return const SizedBox.shrink();
+
+    // Exact 4:3 aspect ratio card dimensions
+    const double cardWidth = 176;
+    const double cardHeight = 132;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Text(
+              'Recent Activity',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: _ink,
+                letterSpacing: -0.3,
+              ),
+            ),
+            const Spacer(),
+            TextButton(
+              onPressed: LocalStore.clearRecentActivity,
+              style: TextButton.styleFrom(
+                foregroundColor: _muted,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              child: const Text(
+                'Clear',
+                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        SizedBox(
+          height: cardHeight,
+          child: ListView.separated(
+            key: const PageStorageKey('recent_activity_rail'),
+            controller: _railController,
+            physics: const BouncingScrollPhysics(),
+            scrollDirection: Axis.horizontal,
+            itemCount: _items.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 12),
+            itemBuilder: (context, i) {
+              final item = _items[i];
+              final kind = item['kind']?.toString() ?? 'resource';
+              final cat = item['category']?.toString() ?? '';
+              final accent = _accentFor(kind);
+              final subject = item['subject']?.toString() ?? '';
+              final cleanTitle = _cleanTitle(
+                item['title']?.toString() ?? 'Resume',
+                kind,
+              );
+              return InkWell(
+                borderRadius: BorderRadius.circular(16),
+                onTap: () => _resume(context, item),
+                child: Container(
+                  width: cardWidth,
+                  height: cardHeight,
+                  padding: const EdgeInsets.all(13),
+                  decoration: BoxDecoration(
+                    color: _surface,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: _line),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x08000000),
+                        blurRadius: 8,
+                        offset: Offset(0, 2),
                       ),
-                    ),
-                    const Spacer(),
-                    TextButton(
-                      onPressed: LocalStore.clearRecentActivity,
-                      style: TextButton.styleFrom(
-                        foregroundColor: _muted,
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        minimumSize: Size.zero,
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      ),
-                      child: const Text(
-                        'Clear',
-                        style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                SizedBox(
-                  height: 98,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: items.length,
-                    separatorBuilder: (_, _) => const SizedBox(width: 10),
-                    itemBuilder: (context, i) {
-                      final item = items[i];
-                      final kind = item['kind']?.toString() ?? 'resource';
-                      final cat = item['category']?.toString() ?? '';
-                      return InkWell(
-                        borderRadius: BorderRadius.circular(14),
-                        onTap: () => _resume(context, item),
-                        child: Container(
-                          width: 215,
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: _surface,
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: _line),
+                    ],
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            width: 30,
+                            height: 30,
+                            decoration: BoxDecoration(
+                              color: accent.withAlpha(24),
+                              borderRadius: BorderRadius.circular(9),
+                            ),
+                            child: Icon(_iconFor(kind), size: 17, color: accent),
                           ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Row(
-                                children: [
-                                  Icon(_iconFor(kind), size: 16, color: _ink),
-                                  const SizedBox(width: 5),
-                                  Expanded(
-                                    child: Text(
-                                      [
-                                        _labelFor(kind, cat),
-                                        if ((item['subject']?.toString() ?? '').isNotEmpty)
-                                          item['subject'].toString(),
-                                      ].join(' · '),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w700,
-                                        color: _muted,
-                                      ),
-                                    ),
-                                  ),
-                                ],
+                          const Spacer(),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF3F4F6),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              _labelFor(kind, cat),
+                              style: const TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                color: _ink,
                               ),
-                              Text(
-                                item['title']?.toString() ?? 'Resume',
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: _ink,
-                                  height: 1.25,
-                                ),
-                              ),
-                            ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Expanded(
+                        child: Text(
+                          cleanTitle.isNotEmpty ? cleanTitle : 'Resume',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                            color: _ink,
+                            height: 1.25,
                           ),
                         ),
-                      );
-                    },
+                      ),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              subject.isNotEmpty ? subject : 'Continue',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: _muted,
+                              ),
+                            ),
+                          ),
+                          const Icon(
+                            Icons.arrow_forward_rounded,
+                            size: 14,
+                            color: _ink,
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
-              ],
-            );
-          },
-        );
-      },
+              );
+            },
+          ),
+        ),
+      ],
     );
   }
 }
