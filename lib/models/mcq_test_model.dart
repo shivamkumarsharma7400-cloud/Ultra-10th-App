@@ -20,6 +20,15 @@ class McqTest {
   final int durationMinutes;
   final List<McqQuestion> questions;
 
+  const McqTest({
+    required this.id,
+    required this.title,
+    required this.subject,
+    required this.chapter,
+    required this.durationMinutes,
+    required this.questions,
+  });
+
   McqTest.fromData(this.id, Map<String, dynamic> data)
     : title = data['title'] ?? 'Practice test',
       subject = data['subject'] ?? 'General',

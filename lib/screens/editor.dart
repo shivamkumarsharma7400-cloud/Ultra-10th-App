@@ -160,13 +160,6 @@ class _EditorState extends State<Editor> {
     if (parsed.isEmpty) {
       return invalid('No questions detected. Check the sample format.');
     }
-    if (!test && !notice && data['category'] == 'samplepaper') {
-      final yr = (data['year']?.toString().trim().isNotEmpty == true)
-          ? data['year'].toString().trim()
-          : samplePaperYears.first;
-      payload['year'] = yr;
-      payload['chapter'] = yr;
-    }
     setState(() {
       questions.addAll(parsed);
       bulk.clear();
@@ -280,14 +273,7 @@ class _EditorState extends State<Editor> {
               ],
               onChanged: (v) {
                 if (v == null) return;
-                if (!test && !notice && data['category'] == 'samplepaper') {
-      final yr = (data['year']?.toString().trim().isNotEmpty == true)
-          ? data['year'].toString().trim()
-          : samplePaperYears.first;
-      payload['year'] = yr;
-      payload['chapter'] = yr;
-    }
-    setState(() {
+                setState(() {
                   data['subject'] = v;
                   final chs = chaptersForSubject(v);
                   if (!chs.contains(data['chapter'])) {
