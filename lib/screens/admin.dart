@@ -17,6 +17,7 @@ class AdminPanel extends StatefulWidget {
 
 class _AdminPanelState extends State<AdminPanel> {
   String section = resources;
+  String activeCategory = '';
   late final access = FirebaseFirestore.instance
       .collection(students)
       .doc(widget.uid)
@@ -52,7 +53,10 @@ class _AdminPanelState extends State<AdminPanel> {
                         for (final e in sections.entries)
                           DropdownMenuItem(value: e.key, child: Text(e.value)),
                       ],
-                      onChanged: (v) => setState(() => section = v!),
+                      onChanged: (v) => setState(() {
+                        section = v!;
+                        activeCategory = '';
+                      }),
                     ),
                   ),
                   Expanded(
@@ -60,6 +64,7 @@ class _AdminPanelState extends State<AdminPanel> {
                       key: ValueKey(section),
                       section: section,
                       manage: true,
+                      onCategoryChanged: (cat) => activeCategory = cat,
                     ),
                   ),
                 ],
@@ -69,7 +74,12 @@ class _AdminPanelState extends State<AdminPanel> {
             ? FloatingActionButton.extended(
                 onPressed: () => Navigator.push(
                   context,
-                  MaterialPageRoute(builder: (_) => Editor(section: section)),
+                  MaterialPageRoute(
+                    builder: (_) => Editor(
+                      section: section,
+                      initialCategory: section == resources ? activeCategory : '',
+                    ),
+                  ),
                 ),
                 label: Text(
                   section == resources

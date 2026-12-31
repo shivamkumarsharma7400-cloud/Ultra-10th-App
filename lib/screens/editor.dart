@@ -7,8 +7,14 @@ import 'reader.dart';
 
 class Editor extends StatefulWidget {
   final String section;
+  final String initialCategory;
   final QueryDocumentSnapshot<Data>? doc;
-  const Editor({super.key, required this.section, this.doc});
+  const Editor({
+    super.key,
+    required this.section,
+    this.initialCategory = '',
+    this.doc,
+  });
   @override
   State<Editor> createState() => _EditorState();
 }
@@ -42,7 +48,9 @@ class _EditorState extends State<Editor> {
           : samplePaperYears.first;
     }
     if (!test && !types.containsKey(data['category'])) {
-      data['category'] = types.keys.first;
+      data['category'] = types.containsKey(widget.initialCategory)
+          ? widget.initialCategory
+          : types.keys.first;
     }
     if (notice) {
       data['isPinned'] = source['isPinned'] == true;

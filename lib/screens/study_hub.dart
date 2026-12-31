@@ -1358,6 +1358,7 @@ class Catalog extends StatefulWidget {
   final String initialCategory;
   final String initialSubject;
   final bool standaloneScreen;
+  final ValueChanged<String>? onCategoryChanged;
   const Catalog({
     super.key,
     required this.section,
@@ -1366,6 +1367,7 @@ class Catalog extends StatefulWidget {
     this.initialCategory = '',
     this.initialSubject = '',
     this.standaloneScreen = false,
+    this.onCategoryChanged,
   });
   @override
   State<Catalog> createState() => _CatalogState();
@@ -1704,10 +1706,13 @@ class _CatalogState extends State<Catalog> {
                                 backgroundColor: _surface,
                                 side: const BorderSide(color: _line),
                                 selected: e.key == category,
-                                onSelected: (_) => setState(() {
-                                  category = e.key;
-                                  sampleYear = '';
-                                }),
+                                onSelected: (_) {
+                                  setState(() {
+                                    category = e.key;
+                                    sampleYear = '';
+                                  });
+                                  widget.onCategoryChanged?.call(e.key);
+                                },
                               ),
                             ),
                         ],
