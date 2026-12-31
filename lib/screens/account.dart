@@ -369,7 +369,10 @@ class _DeletionFormState extends State<DeletionForm> {
   String? receipt;
   bool checked = false, busy = false;
 
+  late final _request = FirebaseFirestore.instance.collection(requests).doc();
+
   Future<void> send() async {
+    if (busy || receipt != null) return;
     final phoneOnly =
         widget.user != null &&
         widget.user!.email.isEmpty &&
@@ -385,7 +388,7 @@ class _DeletionFormState extends State<DeletionForm> {
       return;
     }
     setState(() => busy = true);
-    final ref = FirebaseFirestore.instance.collection(requests).doc();
+    final ref = _request;
     final id = 'DEL-${ref.id.substring(0, 8).toUpperCase()}';
     try {
       await ref.set({

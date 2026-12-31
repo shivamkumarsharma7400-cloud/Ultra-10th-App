@@ -11,35 +11,7 @@ void feedbackMessage(BuildContext context, String text) {
     ..showSnackBar(SnackBar(content: Text(text)));
 }
 
-/// Shows a clean B&W circular loader before pushing a new page.
-Future<T?> pushWithLoader<T>(
-  BuildContext context,
-  WidgetBuilder builder, {
-  Duration minDuration = const Duration(milliseconds: 1200),
-}) async {
-  showDialog<void>(
-    context: context,
-    barrierDismissible: false,
-    barrierColor: const Color(0xD9FFFFFF),
-    builder: (_) => const PopScope(
-      canPop: false,
-      child: Center(
-        child: SizedBox(
-          width: 44,
-          height: 44,
-          child: CircularProgressIndicator(
-            strokeWidth: 3.5,
-            color: Color(0xFF111111),
-            backgroundColor: Color(0xFFE5E5E5),
-          ),
-        ),
-      ),
-    ),
-  );
-  await Future<void>.delayed(minDuration);
-  if (!context.mounted) return null;
-  Navigator.of(context, rootNavigator: true).pop();
-  if (!context.mounted) return null;
+Future<T?> openPage<T>(BuildContext context, WidgetBuilder builder) {
   return Navigator.of(context).push<T>(MaterialPageRoute(builder: builder));
 }
 
@@ -78,7 +50,7 @@ void preview(BuildContext context, Data item) {
     'category': item['category']?.toString() ?? (isVideo ? 'videos' : 'notes'),
     'link': link,
   });
-  pushWithLoader(
+  openPage(
     context,
     (_) => Reader(
       title: item['title']?.toString() ?? 'Viewer',

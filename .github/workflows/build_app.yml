@@ -2,7 +2,7 @@ name: Build Ultra 10th App (APK & AAB)
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, perf/study-app ]
   workflow_dispatch:
     inputs:
       build_target:

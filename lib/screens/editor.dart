@@ -21,6 +21,7 @@ class _EditorState extends State<Editor> {
   final questions = <Data>[];
   final data = <String, dynamic>{};
   bool saving = false;
+  late final _draft = FirebaseFirestore.instance.collection(widget.section).doc();
   String? error;
 
   @override
@@ -76,6 +77,7 @@ class _EditorState extends State<Editor> {
   }
 
   Future<void> save() async {
+    if (saving) return;
     final payload = {...data};
     if (data['title'].isEmpty) return invalid('Enter a title.');
     if (notice) {
@@ -114,7 +116,7 @@ class _EditorState extends State<Editor> {
     try {
       payload['updatedAt'] = FieldValue.serverTimestamp();
       if (widget.doc == null) {
-        await FirebaseFirestore.instance.collection(widget.section).add({
+        await _draft.set({
           ...payload,
           'createdAt': FieldValue.serverTimestamp(),
         });

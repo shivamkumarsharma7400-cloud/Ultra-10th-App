@@ -32,5 +32,6 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
-    - assets/images/
+    - assets/images/ultra-10th-logo.jpg
+    - assets/images/ultra-10th-banner.webp
     - assets/qb-images/
