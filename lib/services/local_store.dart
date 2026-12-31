@@ -141,7 +141,9 @@ class LocalStore {
 
   static Future<void> clearRecentActivity() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(_kRecentActivity);
+    if (!await prefs.remove(_kRecentActivity)) {
+      throw StateError('Could not clear recent activity');
+    }
     _notify();
   }
 }

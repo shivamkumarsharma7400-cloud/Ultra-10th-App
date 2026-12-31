@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -35,7 +36,18 @@ class OtpService {
     _sessions.remove(tenDigitMobile);
   }
 
+  static final _gate = OtpGate();
+
   static Future<void> sendOtp(String tenDigitMobile) async {
+    _gate.begin(DateTime.now());
+    try {
+      await _send(tenDigitMobile);
+    } finally {
+      _gate.finish();
+    }
+  }
+
+  static Future<void> _send(String tenDigitMobile) async {
     if (!RegExp(r'^[6-9]\d{9}$').hasMatch(tenDigitMobile)) {
       throw Exception('Enter a valid Indian mobile number.');
     }
@@ -65,8 +77,14 @@ class OtpService {
         'application/x-www-form-urlencoded',
       );
       request.write(body);
-      final response = await request.close();
-      final responseBody = await response.transform(utf8.decoder).join();
+      const timeout = Duration(seconds: 15);
+      final response = await request.close().timeout(timeout);
+      if (response.statusCode >= 500 || response.statusCode == 429) {
+        _gate.failure(DateTime.now());
+        throw Exception('OTP service busy. Please try again later.');
+      }
+      final responseBody = await response.transform(utf8.decoder).join().timeout(timeout);
+      _gate.success();
 
       Map<String, dynamic>? data;
       try {
@@ -98,7 +116,11 @@ class OtpService {
         sentAt: now,
         expiresAt: now.add(_expiry),
       );
+    } on TimeoutException {
+      _gate.failure(DateTime.now());
+      throw Exception('OTP request timed out. Please try again later.');
     } on SocketException {
+      _gate.failure(DateTime.now());
       throw Exception('Turn on Internet and try again.');
     } finally {
       client.close(force: true);
@@ -139,5 +161,33 @@ class OtpService {
     }
 
     _sessions.remove(tenDigitMobile);
+  }
+}
+
+
+class OtpGate {
+  bool _busy = false;
+  int _failures = 0;
+  DateTime? _retryAt;
+
+  void begin(DateTime now) {
+    if (_busy) throw Exception('An OTP request is already in progress.');
+    if (_retryAt != null && now.isBefore(_retryAt!)) {
+      throw Exception('OTP service unavailable. Try again in ${_retryAt!.difference(now).inSeconds + 1}s.');
+    }
+    _busy = true;
+  }
+
+  void finish() => _busy = false;
+
+  void failure(DateTime now) {
+    if (++_failures >= 3) {
+      _retryAt = now.add(const Duration(seconds: 30));
+    }
+  }
+
+  void success() {
+    _failures = 0;
+    _retryAt = null;
   }
 }

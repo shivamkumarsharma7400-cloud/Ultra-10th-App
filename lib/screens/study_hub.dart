@@ -43,6 +43,8 @@ class StudyHub extends StatefulWidget {
 class _StudyHubState extends State<StudyHub> {
   final _scaffoldKey = GlobalKey<ScaffoldState>();
   int index = 0;
+  final _visited = <int>{0};
+  late final _subjectFeed = FirebaseFirestore.instance.collection(tests).snapshots();
 
   StreamSubscription<DocumentSnapshot<Data>>? _examSub;
   StreamSubscription<QuerySnapshot<Data>>? _noticeSub;
@@ -201,7 +203,7 @@ class _StudyHubState extends State<StudyHub> {
                   : (subject.isEmpty
                         ? (resourceTypes[effectiveCategory] ?? 'Resources')
                         : '$subject ${resourceTypes[effectiveCategory] ?? ''}')));
-    pushWithLoader(
+    openPage(
       context,
       (_) => Scaffold(
         backgroundColor: _bg,
@@ -230,7 +232,10 @@ class _StudyHubState extends State<StudyHub> {
 
   void _switchTab(int i) {
     FocusManager.instance.primaryFocus?.unfocus();
-    setState(() => index = i);
+    setState(() {
+      _visited.add(i);
+      index = i;
+    });
   }
 
   @override
@@ -264,15 +269,16 @@ class _StudyHubState extends State<StudyHub> {
               ),
             ),
             const SizedBox(width: 10),
-            const Text(
+            const Flexible(child: Text(
               'Ultra 10th',
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontSize: 19,
                 fontWeight: FontWeight.w800,
                 letterSpacing: -0.4,
                 color: _ink,
               ),
-            ),
+            )),
           ],
         ),
         actions: [
@@ -315,7 +321,7 @@ class _StudyHubState extends State<StudyHub> {
         onOpenAdmin: user?.isAdmin == true
             ? () {
                 Navigator.pop(context);
-                pushWithLoader(
+                openPage(
                   context,
                   (_) => AdminPanel(uid: user!.uid),
                 );
@@ -328,7 +334,9 @@ class _StudyHubState extends State<StudyHub> {
         index: safeIndex,
         children: [
           for (final tab in tabsForUser)
-            if (tab == 'home')
+            if (!_visited.contains(tabsForUser.indexOf(tab)))
+              const SizedBox.shrink()
+            else if (tab == 'home')
               _HomeDashboard(
                 user: user,
                 onLogin: user == null ? login : null,
@@ -336,6 +344,7 @@ class _StudyHubState extends State<StudyHub> {
               )
             else if (tab == tests)
               _McqSubjectListScreen(
+                feed: _subjectFeed,
                 onOpenSubject: (subject) => _openCategory(
                   tests,
                   subject: subject.name,
@@ -355,14 +364,27 @@ class _StudyHubState extends State<StudyHub> {
 class _McqSubjectListScreen extends StatelessWidget {
   final ValueChanged<StudySubjectMeta> onOpenSubject;
 
-  const _McqSubjectListScreen({required this.onOpenSubject});
+  final Stream<QuerySnapshot<Data>> feed;
+  const _McqSubjectListScreen({required this.onOpenSubject, required this.feed});
 
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<QuerySnapshot<Data>>(
-      stream: FirebaseFirestore.instance.collection(tests).snapshots(),
+      stream: feed,
       builder: (context, snap) {
-        final docs = snap.data?.docs ?? [];
+        if (snap.hasError) {
+          return const Center(child: Text('Could not load tests. Check your connection.'));
+        }
+        if (!snap.hasData) return const _LoadingRows();
+        final docs = snap.data!.docs;
+        final counts = <String, int>{};
+        for (final doc in docs) {
+          final data = doc.data();
+          final name = data['subject'];
+          if (name is String && matchesItem(data, tests)) {
+            counts[name] = (counts[name] ?? 0) + 1;
+          }
+        }
         return ListView(
           key: const PageStorageKey('mcq_subject_list'),
           padding: const EdgeInsets.fromLTRB(16, 18, 16, 98),
@@ -385,7 +407,7 @@ class _McqSubjectListScreen extends StatelessWidget {
             for (final subj in studySubjectCards) ...[
               _McqSubjectTile(
                 subject: subj,
-                count: docs.where((d) => d.data()['subject'] == subj.name).length,
+                count: counts[subj.name] ?? 0,
                 onTap: () => onOpenSubject(subj),
               ),
               const SizedBox(height: 12),
@@ -831,6 +853,16 @@ class _HomeDashboard extends StatefulWidget {
 
 class _HomeDashboardState extends State<_HomeDashboard> {
   final _searchCtrl = TextEditingController();
+  final _debounce = SearchDelay();
+
+  void _applySearch(String value) {
+    _debounce.cancel();
+    if (value == _query) return;
+    setState(() {
+      _query = value;
+    });
+  }
+
   String _query = '';
 
   late final _resourcesStream =
@@ -840,6 +872,7 @@ class _HomeDashboardState extends State<_HomeDashboard> {
 
   @override
   void dispose() {
+    _debounce.cancel();
     _searchCtrl.dispose();
     super.dispose();
   }
@@ -853,7 +886,7 @@ class _HomeDashboardState extends State<_HomeDashboard> {
     return ListView(
       key: const PageStorageKey('home_dashboard'),
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+      padding: _pageInsets(context),
       children: [
         RichText(
           maxLines: 1,
@@ -884,10 +917,12 @@ class _HomeDashboardState extends State<_HomeDashboard> {
             border: Border.all(color: _line),
           ),
           clipBehavior: Clip.antiAlias,
-          child: Image.asset(
-            'assets/images/ultra-10th-banner.jpg',
-            width: double.infinity,
-            fit: BoxFit.fitWidth,
+          child: AspectRatio(
+            aspectRatio: 5,
+            child: Image.asset(
+              'assets/images/ultra-10th-banner.webp',
+              fit: BoxFit.cover,
+            ),
           ),
         ),
         const SizedBox(height: 18),
@@ -908,7 +943,8 @@ class _HomeDashboardState extends State<_HomeDashboard> {
                 height: 40,
                 child: TextField(
                   controller: _searchCtrl,
-                  onChanged: (v) => setState(() => _query = v),
+                  onChanged: (v) => _debounce.run(v, _applySearch),
+                  onSubmitted: _applySearch,
                   style: const TextStyle(fontSize: 13.5, color: _ink),
                   decoration: InputDecoration(
                     hintText: 'Search chapters…',
@@ -938,7 +974,7 @@ class _HomeDashboardState extends State<_HomeDashboard> {
                             ),
                             onPressed: () {
                               _searchCtrl.clear();
-                              setState(() => _query = '');
+                              _applySearch('');
                             },
                           ),
                   ),
@@ -1015,13 +1051,11 @@ class _LiveSearchResults extends StatelessWidget {
                 .toList()
               ..sort(byDate);
 
-            if (!resSnap.hasData && !testSnap.hasData) {
-              return const Padding(
-                padding: EdgeInsets.symmetric(vertical: 32),
-                child: Center(
-                  child: CircularProgressIndicator(color: _ink, strokeWidth: 2),
-                ),
-              );
+            if (resSnap.hasError || testSnap.hasError) {
+              return const Text('Search unavailable. Check your connection and try again.');
+            }
+            if (!resSnap.hasData || !testSnap.hasData) {
+              return const _LoadingRows();
             }
             if (resMatches.isEmpty && testMatches.isEmpty) {
               return const Padding(
@@ -1294,6 +1328,7 @@ class _VideoThumbnail extends StatelessWidget {
             ? _fallback()
             : Image.network(
                 thumbUrl,
+                cacheWidth: (112 * MediaQuery.devicePixelRatioOf(context)).ceil(),
                 fit: BoxFit.cover,
                 errorBuilder: (_, __, ___) => _fallback(),
                 loadingBuilder: (context, child, progress) =>
@@ -1343,9 +1378,18 @@ class _CatalogState extends State<Catalog> {
   String iqType = 'short';
   String query = '';
   String get section => widget.section;
+  static const _pageSize = 25;
+  int _limit = _pageSize;
+  bool get _paged => section == requests && query.trim().isEmpty;
   late Stream<QuerySnapshot<Data>> feed = subscribe();
-  Stream<QuerySnapshot<Data>> subscribe() =>
-      FirebaseFirestore.instance.collection(section).snapshots();
+
+  Stream<QuerySnapshot<Data>> subscribe() {
+    final collection = FirebaseFirestore.instance.collection(section);
+    // Search covers all records. Browse a growing live window plus one lookahead.
+    if (!_paged) return collection.snapshots();
+    return collection.orderBy('submittedAt', descending: true)
+        .limit(_limit + 1).snapshots();
+  }
   late final Stream<DocumentSnapshot<Data>> _sampleConfig = FirebaseFirestore
       .instance
       .collection('app_config')
@@ -1355,6 +1399,21 @@ class _CatalogState extends State<Catalog> {
   StreamSubscription<DocumentSnapshot<Data>>? _sampleConfigSub;
   Map<String, Map<String, dynamic>> _mcqResults = {};
   final search = TextEditingController();
+  final _debounce = SearchDelay();
+
+  void _applySearch(String value) {
+    _debounce.cancel();
+    if (value == query) return;
+    setState(() {
+      final wasPaged = _paged;
+      query = value;
+      if (wasPaged != _paged) {
+        _limit = _pageSize;
+        feed = subscribe();
+      }
+    });
+  }
+
 
   void _refreshMcqResults() {
     if (section != tests) return;
@@ -1366,15 +1425,17 @@ class _CatalogState extends State<Catalog> {
   @override
   void initState() {
     super.initState();
-    _sampleConfigSub = _sampleConfig.listen((snap) {
-      final yrs = (snap.data()?['years'] as List?)
-          ?.map((e) => e.toString().trim())
-          .where((e) => e.isNotEmpty)
-          .toList();
-      if (yrs != null && yrs.isNotEmpty && mounted) {
-        setState(() => _configuredSampleYears = yrs);
-      }
-    });
+    if (section == resources && !widget.manage) {
+      _sampleConfigSub = _sampleConfig.listen((snap) {
+        final yrs = (snap.data()?['years'] as List?)
+            ?.map((e) => e.toString().trim())
+            .where((e) => e.isNotEmpty)
+            .toList();
+        if (yrs != null && yrs.isNotEmpty && mounted) {
+          setState(() => _configuredSampleYears = yrs);
+        }
+      }, onError: (_) {});
+    }
     if (section == tests) {
       _refreshMcqResults();
       LocalStore.revision.addListener(_refreshMcqResults);
@@ -1387,6 +1448,7 @@ class _CatalogState extends State<Catalog> {
       LocalStore.revision.removeListener(_refreshMcqResults);
     }
     _sampleConfigSub?.cancel();
+    _debounce.cancel();
     search.dispose();
     super.dispose();
   }
@@ -1469,11 +1531,11 @@ class _CatalogState extends State<Catalog> {
           );
         }
         if (!snap.hasData) {
-          return const Center(
-            child: CircularProgressIndicator(color: _ink, strokeWidth: 2),
-          );
+          return const _LoadingRows();
         }
-        final docs = snap.data!.docs;
+        final rows = snap.data!.docs;
+        final hasMore = _paged && rows.length > _limit;
+        final docs = hasMore ? rows.take(_limit) : rows;
         final isSampleFlow =
             section == resources &&
             category == 'samplepaper' &&
@@ -1535,10 +1597,10 @@ class _CatalogState extends State<Catalog> {
         return ListView.builder(
           key: PageStorageKey('$section-$category-$subject'),
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+          padding: _pageInsets(context),
           itemCount: showSampleYears
               ? sampleYears.length + 1
-              : (visible.isEmpty ? 2 : visible.length + 1),
+              : (visible.isEmpty ? 2 : visible.length + 1 + (hasMore ? 1 : 0)),
           itemBuilder: (context, i) {
             if (i == 0) {
               return Column(
@@ -1559,7 +1621,8 @@ class _CatalogState extends State<Catalog> {
                     ),
                   TextField(
                     controller: search,
-                    onChanged: (v) => setState(() => query = v),
+                    onChanged: (v) => _debounce.run(v, _applySearch),
+                    onSubmitted: _applySearch,
                     style: const TextStyle(color: _ink, fontSize: 14),
                     decoration: InputDecoration(
                       hintText: hasSubject
@@ -1584,7 +1647,7 @@ class _CatalogState extends State<Catalog> {
                               icon: const Icon(Icons.clear, color: _ink),
                               onPressed: () {
                                 search.clear();
-                                setState(() => query = '');
+                                _applySearch('');
                               },
                             ),
                     ),
@@ -1796,11 +1859,22 @@ class _CatalogState extends State<Catalog> {
                 padding: const EdgeInsets.only(top: 28),
                 child: Text(
                   query.isEmpty && category.isEmpty && subject.isEmpty
-                      ? 'Nothing published yet.'
+                      ? (widget.manage ? 'No records in this section yet.' : 'Nothing published yet.')
                       : 'No results. Try changing your filters.',
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: _muted),
                 ),
+              );
+            }
+            if (hasMore && i > visible.length) {
+              return TextButton(
+                onPressed: snap.connectionState == ConnectionState.waiting
+                    ? null
+                    : () => setState(() {
+                        _limit += _pageSize;
+                        feed = subscribe();
+                      }),
+                child: const Text('Load more requests'),
               );
             }
             final doc = visible[i - 1];
@@ -2342,6 +2416,18 @@ class _RecentActivitySectionState extends State<_RecentActivitySection>
     setState(() => _items = list);
   }
 
+  Future<void> _clear() async {
+    final previous = _items;
+    setState(() => _items = const []);
+    try {
+      await LocalStore.clearRecentActivity();
+    } catch (_) {
+      if (!mounted) return;
+      if (_items.isEmpty) setState(() => _items = previous);
+      feedbackMessage(context, 'Could not clear recent activity. Try again.');
+    }
+  }
+
   IconData _iconFor(String kind) {
     switch (kind) {
       case 'video':
@@ -2492,7 +2578,7 @@ class _RecentActivitySectionState extends State<_RecentActivitySection>
             ),
             const Spacer(),
             TextButton(
-              onPressed: LocalStore.clearRecentActivity,
+              onPressed: _clear,
               style: TextButton.styleFrom(
                 foregroundColor: _muted,
                 padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -2625,4 +2711,51 @@ class _RecentActivitySectionState extends State<_RecentActivitySection>
       ],
     );
   }
+}
+
+
+EdgeInsets _pageInsets(BuildContext context) {
+  final side = ((MediaQuery.sizeOf(context).width - 760) / 2).clamp(16.0, double.infinity).toDouble();
+  return EdgeInsets.fromLTRB(side, 16, side, 28);
+}
+
+class SearchDelay {
+  Timer? _timer;
+  void cancel() => _timer?.cancel();
+
+  void run(String value, ValueChanged<String> apply) {
+    cancel();
+    if (value.trim().isEmpty) {
+      apply('');
+    } else {
+      _timer = Timer(const Duration(milliseconds: 280), () => apply(value));
+    }
+  }
+}
+
+class _LoadingRows extends StatelessWidget {
+  const _LoadingRows();
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: 'Loading content',
+    child: SingleChildScrollView(
+      primary: false,
+      padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
+      child: Column(
+        children: [
+          for (final fraction in [0.65, 0.85, 0.5])
+            ListTile(
+              leading: const CircleAvatar(backgroundColor: _line),
+              title: FractionallySizedBox(
+                alignment: Alignment.centerLeft,
+                widthFactor: fraction,
+                child: Container(height: 14, color: _line),
+              ),
+              subtitle: const LinearProgressIndicator(value: 0, backgroundColor: _line),
+            ),
+        ],
+      ),
+    ),
+  );
 }
